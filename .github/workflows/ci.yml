@@ -1,0 +1,83 @@
+name: SONA DB CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  go-engine-and-sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - run: go vet ./...
+      - run: go test -race -count=1 ./sdk/golang ./tests/unit ./tests/recovery ./tests/integration
+      - run: go build ./cmd/sona-server ./cmd/sona-cli
+
+  nodejs-sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test sdk/nodejs/tests/client.test.ts
+
+  python-sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m unittest discover -s sdk/python/tests -v
+
+  java-sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: |
+          mkdir -p /tmp/sona_java
+          javac -d /tmp/sona_java sdk/java/src/main/java/dev/sonadb/*.java sdk/java/src/test/java/dev/sonadb/*.java
+          java -cp /tmp/sona_java dev.sonadb.SonaClientTest
+
+  sona-studio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: dashboard/package-lock.json
+      - working-directory: dashboard
+        run: |
+          npm ci
+          npm run typecheck
+          npm run build
+
+  csharp-sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+      - run: dotnet run --project sdk/csharp/tests/SonaClientTests.csproj
+
+  php-sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+      - run: php -d zend.assertions=1 -d assert.exception=1 sdk/php/tests/SonaClientTest.php

@@ -1,0 +1,9 @@
+[
+  {
+    "name": "pk_employees_id",
+    "table": "employees",
+    "column": "id",
+    "unique": true,
+    "primary": true
+  }
+]

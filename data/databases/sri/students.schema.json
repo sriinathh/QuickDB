@@ -1,0 +1,26 @@
+{
+  "database": "sri",
+  "table": "students",
+  "columns": [
+    {
+      "name": "id",
+      "type": "INT",
+      "primary_key": true,
+      "not_null": true,
+      "unique": true
+    },
+    {
+      "name": "name",
+      "type": "TEXT"
+    },
+    {
+      "name": "email",
+      "type": "TEXT"
+    },
+    {
+      "name": "department",
+      "type": "TEXT"
+    }
+  ],
+  "primary_key": "id"
+}

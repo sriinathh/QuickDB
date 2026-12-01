@@ -1,0 +1,39 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v9.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v9.0": {
+      "SonaClientTests/1.0.0": {
+        "dependencies": {
+          "SonaDB.Client": "0.8.0"
+        },
+        "runtime": {
+          "SonaClientTests.dll": {}
+        }
+      },
+      "SonaDB.Client/0.8.0": {
+        "runtime": {
+          "SonaDB.Client.dll": {
+            "assemblyVersion": "0.8.0.0",
+            "fileVersion": "0.8.0.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "SonaClientTests/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "SonaDB.Client/0.8.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "database": "sri",
+  "table": "employees",
+  "columns": [
+    {
+      "name": "id",
+      "type": "INT",
+      "primary_key": true,
+      "not_null": true,
+      "unique": true
+    },
+    {
+      "name": "name",
+      "type": "TEXT"
+    },
+    {
+      "name": "company",
+      "type": "TEXT"
+    }
+  ],
+  "primary_key": "id"
+}

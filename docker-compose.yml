@@ -1,0 +1,39 @@
+services:
+  sona-server:
+    build:
+      context: .
+      target: server
+    container_name: sona-db-server
+    ports:
+      - "7070:7070"
+      - "7071:7071"
+    environment:
+      SONA_HOST: "0.0.0.0"
+      SONA_PORT: "7070"
+      SONA_WIRE_PORT: "${SONA_WIRE_PORT:-7071}"
+      SONA_DATA_DIR: "/var/lib/sonadb"
+      SONA_AUTH_ENABLED: "${SONA_AUTH_ENABLED:-false}"
+      SONA_AUTH_SECRET: "${SONA_AUTH_SECRET:-}"
+      SONA_ADMIN_USER: "${SONA_ADMIN_USER:-}"
+      SONA_ADMIN_PASSWORD: "${SONA_ADMIN_PASSWORD:-}"
+      SONA_ENCRYPTION_AT_REST: "${SONA_ENCRYPTION_AT_REST:-false}"
+      SONA_ENCRYPTION_KEY: "${SONA_ENCRYPTION_KEY:-}"
+      SONA_NODE_ROLE: "${SONA_NODE_ROLE:-standalone}"
+      SONA_PRIMARY_URL: "${SONA_PRIMARY_URL:-}"
+    volumes:
+      - sona_data:/var/lib/sonadb
+    restart: unless-stopped
+
+  sona-studio:
+    build:
+      context: .
+      target: studio
+    container_name: sona-studio-ui
+    ports:
+      - "5173:80"
+    depends_on:
+      - sona-server
+    restart: unless-stopped
+
+volumes:
+  sona_data:
