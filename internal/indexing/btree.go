@@ -5,7 +5,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/sonadb/sona-db/internal/schema"
+	"github.com/quickdb/quick-db/internal/schema"
 )
 
 const DefaultBPlusOrder = 64

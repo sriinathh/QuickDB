@@ -15,7 +15,7 @@ import {
   Terminal,
   Trash2,
 } from "lucide-react";
-import type { SonaStudioClient } from "../api";
+import type { QuickStudioClient } from "../api";
 import { useToast } from "../components/ui/ToastProvider";
 import type {
   DatabaseInfo,
@@ -157,7 +157,7 @@ const SAMPLE_TEMPLATES = [
 ];
 
 interface SqlWorkbenchViewProps {
-  client: SonaStudioClient;
+  client: QuickStudioClient;
   databases: DatabaseInfo[];
   selectedDatabase: string;
   onSelectDatabase: (db: string) => void;
@@ -376,7 +376,7 @@ export function SqlWorkbenchView({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${selectedDatabase || "sona"}-query-results.csv`;
+    a.download = `${selectedDatabase || "quickdb"}-query-results.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -686,7 +686,7 @@ export function SqlWorkbenchView({
 }
 
 interface QueryHistoryViewProps {
-  client: SonaStudioClient;
+  client: QuickStudioClient;
   localHistory: QueryHistoryEntry[];
   onLoadIntoEditor: (db: string, sql: string) => void;
   onNavigate: (page: StudioPage) => void;

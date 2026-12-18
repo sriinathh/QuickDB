@@ -45,7 +45,7 @@ const NAV_ITEMS: NavItem[] = [
 const PAGE_TITLES: Record<StudioPage, { title: string; subtitle: string }> = {
   overview: {
     title: "Overview",
-    subtitle: "Live SONA DB cluster metrics, storage telemetry, and quick workspace actions",
+    subtitle: "Live QuickDB cluster metrics, storage telemetry, and quick workspace actions",
   },
   databases: {
     title: "Databases",
@@ -145,7 +145,7 @@ export function Layout({
           {!compact && (
             <div className="min-w-0">
               <p className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white">
-                SONA DB
+                QuickDB
               </p>
               <p className="truncate text-[10px] font-medium text-cyan-600 dark:text-cyan-400">
                 One Database. Every Language.
@@ -251,7 +251,7 @@ export function Layout({
   const meta = PAGE_TITLES[page];
 
   return (
-    <div className="sona-studio-grid flex min-h-screen w-full text-slate-900 dark:text-slate-100">
+    <div className="quickdb-studio-grid flex min-h-screen w-full text-slate-900 dark:text-slate-100">
       {/* Desktop Sidebar */}
       <aside
         className={`hidden shrink-0 border-r border-slate-200/80 bg-white/95 backdrop-blur-md transition-all duration-200 dark:border-slate-800/90 dark:bg-[#0a101c]/95 lg:block ${

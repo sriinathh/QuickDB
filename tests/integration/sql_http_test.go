@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sonadb/sona-db/pkg/protocol"
+	"github.com/quickdb/quick-db/pkg/protocol"
 )
 
 func TestServerSQLQueryAndIndexRestartPersistence(t *testing.T) {
 	dataDir := t.TempDir()
-	const baseURL = "http://sona.local"
+	const baseURL = "http://quickdb.local"
 
 	eng1, srv1 := openServerInstance(t, dataDir)
 	closed1 := false

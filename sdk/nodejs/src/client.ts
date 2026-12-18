@@ -1,4 +1,4 @@
-import { SonaError, SonaTimeoutError } from "./errors.ts";
+import { QuickError, QuickTimeoutError } from "./errors.ts";
 import type {
   DatabaseInfo,
   HealthResponse,
@@ -7,19 +7,19 @@ import type {
   PreparedStatementInfo,
   QueryResult,
   ReplicationStatus,
-  SonaClientConfig,
-  SonaRecord,
+  QuickClientConfig,
+  QuickRecord,
   TableInfo,
   TransactionInfo,
 } from "./types.ts";
 
-export class SonaTransaction {
-  private readonly client: SonaClient;
+export class QuickTransaction {
+  private readonly client: QuickClient;
   readonly id: number;
   readonly isolationLevel: IsolationLevel;
   state: string;
 
-  constructor(client: SonaClient, info: TransactionInfo) {
+  constructor(client: QuickClient, info: TransactionInfo) {
     this.client = client;
     this.id = info.transaction_id;
     this.isolationLevel = info.isolation_level;
@@ -51,7 +51,7 @@ export class SonaTransaction {
   }
 }
 
-export class SonaClient {
+export class QuickClient {
   private readonly baseUrl: string;
   private database: string;
   private apiKey: string;
@@ -59,7 +59,7 @@ export class SonaClient {
   private readonly timeoutMs: number;
   private readonly fetchImpl: typeof globalThis.fetch;
 
-  constructor(config: SonaClientConfig = {}) {
+  constructor(config: QuickClientConfig = {}) {
     this.baseUrl = (config.baseUrl ?? "http://127.0.0.1:7070").replace(/\/+$/, "");
     this.database = (config.database ?? "").trim();
     this.apiKey = (config.apiKey ?? "").trim();
@@ -86,7 +86,7 @@ export class SonaClient {
   resolveDatabase(override?: string): string {
     const db = (override ?? this.database).trim();
     if (!db) {
-      throw new Error("sonadb: no database selected; call useDatabase() or pass database");
+      throw new Error("quickdb: no database selected; call useDatabase() or pass database");
     }
     return db;
   }
@@ -148,9 +148,9 @@ export class SonaClient {
     key: string,
     value: T,
     database?: string,
-  ): Promise<SonaRecord<T>> {
+  ): Promise<QuickRecord<T>> {
     const db = this.resolveDatabase(database);
-    return this.request<SonaRecord<T>>(
+    return this.request<QuickRecord<T>>(
       "POST",
       `/api/v1/databases/${encodeURIComponent(db)}/tables/${encodeURIComponent(table)}/records`,
       { key, value },
@@ -161,9 +161,9 @@ export class SonaClient {
     table: string,
     key: string,
     database?: string,
-  ): Promise<SonaRecord<T>> {
+  ): Promise<QuickRecord<T>> {
     const db = this.resolveDatabase(database);
-    return this.request<SonaRecord<T>>(
+    return this.request<QuickRecord<T>>(
       "GET",
       `/api/v1/databases/${encodeURIComponent(db)}/tables/${encodeURIComponent(table)}/records/${encodeURIComponent(key)}`,
     );
@@ -174,9 +174,9 @@ export class SonaClient {
     key: string,
     value: T,
     database?: string,
-  ): Promise<SonaRecord<T>> {
+  ): Promise<QuickRecord<T>> {
     const db = this.resolveDatabase(database);
-    return this.request<SonaRecord<T>>(
+    return this.request<QuickRecord<T>>(
       "PUT",
       `/api/v1/databases/${encodeURIComponent(db)}/tables/${encodeURIComponent(table)}/records/${encodeURIComponent(key)}`,
       { value },
@@ -191,9 +191,9 @@ export class SonaClient {
     );
   }
 
-  async scan<T = unknown>(table: string, database?: string): Promise<SonaRecord<T>[]> {
+  async scan<T = unknown>(table: string, database?: string): Promise<QuickRecord<T>[]> {
     const db = this.resolveDatabase(database);
-    const res = await this.request<{ records: SonaRecord<T>[] }>(
+    const res = await this.request<{ records: QuickRecord<T>[] }>(
       "GET",
       `/api/v1/databases/${encodeURIComponent(db)}/tables/${encodeURIComponent(table)}/records`,
     );
@@ -237,10 +237,10 @@ export class SonaClient {
     return this.request<ReplicationStatus>("GET", "/api/v1/replication/status");
   }
 
-  async beginTransaction(isolationLevel?: IsolationLevel): Promise<SonaTransaction> {
+  async beginTransaction(isolationLevel?: IsolationLevel): Promise<QuickTransaction> {
     const body = isolationLevel ? { isolation_level: isolationLevel } : undefined;
     const info = await this.request<TransactionInfo>("POST", "/api/v1/transactions", body);
-    return new SonaTransaction(this, info);
+    return new QuickTransaction(this, info);
   }
 
   async request<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
@@ -278,7 +278,7 @@ export class SonaClient {
         } catch {
           // Non-JSON error body; keep raw text.
         }
-        throw new SonaError(resp.status, code, message);
+        throw new QuickError(resp.status, code, message);
       }
 
       if (!text.trim()) {
@@ -286,11 +286,11 @@ export class SonaClient {
       }
       return JSON.parse(text) as T;
     } catch (err) {
-      if (err instanceof SonaError) {
+      if (err instanceof QuickError) {
         throw err;
       }
       if (err instanceof Error && err.name === "AbortError") {
-        throw new SonaTimeoutError(this.timeoutMs);
+        throw new QuickTimeoutError(this.timeoutMs);
       }
       throw err;
     } finally {

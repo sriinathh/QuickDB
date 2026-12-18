@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 // LockMode specifies shared or exclusive access under Two-Phase Locking (2PL).
@@ -79,7 +79,7 @@ func (lm *LockManager) Acquire(txnID uint64, resource string, mode LockMode, tim
 		if lm.hasCycleLocked(txnID) {
 			delete(lm.waitingFor, txnID)
 			lm.mu.Unlock()
-			return sonaerr.Wrap(sonaerr.CodeDeadlock, fmt.Sprintf("deadlock detected for transaction %d on %s", txnID, resource), sonaerr.ErrDeadlock)
+			return qdberr.Wrap(qdberr.CodeDeadlock, fmt.Sprintf("deadlock detected for transaction %d on %s", txnID, resource), qdberr.ErrDeadlock)
 		}
 
 		waitCh := ls.waitCh
@@ -93,7 +93,7 @@ func (lm *LockManager) Acquire(txnID uint64, resource string, mode LockMode, tim
 				lm.mu.Lock()
 				delete(lm.waitingFor, txnID)
 				lm.mu.Unlock()
-				return sonaerr.Wrap(sonaerr.CodeDeadlock, fmt.Sprintf("lock timeout for transaction %d on %s", txnID, resource), sonaerr.ErrDeadlock)
+				return qdberr.Wrap(qdberr.CodeDeadlock, fmt.Sprintf("lock timeout for transaction %d on %s", txnID, resource), qdberr.ErrDeadlock)
 			}
 			timer = time.NewTimer(remaining)
 			timerCh = timer.C
@@ -108,7 +108,7 @@ func (lm *LockManager) Acquire(txnID uint64, resource string, mode LockMode, tim
 			lm.mu.Lock()
 			delete(lm.waitingFor, txnID)
 			lm.mu.Unlock()
-			return sonaerr.Wrap(sonaerr.CodeDeadlock, fmt.Sprintf("lock timeout for transaction %d on %s", txnID, resource), sonaerr.ErrDeadlock)
+			return qdberr.Wrap(qdberr.CodeDeadlock, fmt.Sprintf("lock timeout for transaction %d on %s", txnID, resource), qdberr.ErrDeadlock)
 		}
 
 		lm.mu.Lock()

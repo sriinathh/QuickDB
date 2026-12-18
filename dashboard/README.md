@@ -1,6 +1,6 @@
-# SONA Studio Dashboard
+# QuickDB Studio Dashboard
 
-Web administration console for **SONA DB**, built with React, TypeScript, Vite, Tailwind CSS, Lucide icons, and Recharts.
+Web administration console for **QuickDB**, built with React, TypeScript, Vite, Tailwind CSS, Lucide icons, and Recharts.
 
 ## Features (All 16 Views Live-Connected)
 - Overview Dashboard, Database Explorer, Create Database, Table Explorer
@@ -12,11 +12,11 @@ Web administration console for **SONA DB**, built with React, TypeScript, Vite, 
 
 ## Running Locally
 
-1. Start the SONA DB backend server on port `7070`:
+1. Start the QuickDB backend server on port `7070`:
    ```bash
-   go run ./cmd/sona-server -data-dir ./data -port 7070
+   go run ./cmd/quickdb-server -data-dir ./data -port 7070
    ```
-2. Start SONA Studio in development mode (with Vite proxy to `127.0.0.1:7070`):
+2. Start QuickDB Studio in development mode (with Vite proxy to `127.0.0.1:7070`):
    ```bash
    cd dashboard
    npm install

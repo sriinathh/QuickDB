@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SonaClient, SonaError, SonaTimeoutError } from "../src/index.ts";
+import { QuickClient, QuickError, QuickTimeoutError } from "../src/index.ts";
 
-test("SonaClient handles auth, database selection, CRUD, SQL, and transactions", async () => {
+test("QuickClient handles auth, database selection, CRUD, SQL, and transactions", async () => {
   const requests: Array<{ method: string; url: string; headers: Headers; body: string | null }> = [];
   const store = new Map<string, unknown>();
 
@@ -99,7 +99,7 @@ test("SonaClient handles auth, database selection, CRUD, SQL, and transactions",
     return new Response("not found", { status: 404 });
   };
 
-  const client = new SonaClient({ baseUrl: "http://127.0.0.1:7070", fetchImpl: mockFetch });
+  const client = new QuickClient({ baseUrl: "http://127.0.0.1:7070", fetchImpl: mockFetch });
   const login = await client.login("dev", "pass1234");
   assert.equal(login.token, "tok_abc");
 
@@ -112,7 +112,7 @@ test("SonaClient handles auth, database selection, CRUD, SQL, and transactions",
   await client.delete("users", "u1");
   await assert.rejects(
     () => client.get("users", "u1"),
-    (err: unknown) => err instanceof SonaError && err.statusCode === 404 && err.code === "NOT_FOUND",
+    (err: unknown) => err instanceof QuickError && err.statusCode === 404 && err.code === "NOT_FOUND",
   );
 
   const res = await client.query("SELECT id, name FROM users WHERE id = $1;", undefined, [42]);
@@ -134,7 +134,7 @@ test("SonaClient handles auth, database selection, CRUD, SQL, and transactions",
   assert.equal(requests[1]?.headers.get("Authorization"), "Bearer tok_abc");
 });
 
-test("SonaClient enforces request timeout", async () => {
+test("QuickClient enforces request timeout", async () => {
   const slowFetch: typeof fetch = (_input, init) =>
     new Promise((_, reject) => {
       init?.signal?.addEventListener("abort", () => {
@@ -144,6 +144,6 @@ test("SonaClient enforces request timeout", async () => {
       });
     });
 
-  const client = new SonaClient({ timeoutMs: 25, fetchImpl: slowFetch });
-  await assert.rejects(() => client.health(), (err: unknown) => err instanceof SonaTimeoutError);
+  const client = new QuickClient({ timeoutMs: 25, fetchImpl: slowFetch });
+  await assert.rejects(() => client.health(), (err: unknown) => err instanceof QuickTimeoutError);
 });

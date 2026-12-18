@@ -1,14 +1,14 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
-using SonaDB;
+using QuickDB;
 
 internal static class Program
 {
     public static async Task Main()
     {
         var mock = new MockHandler();
-        using var client = new SonaClient(new SonaClientConfig { Handler = mock });
+        using var client = new QuickClient(new QuickClientConfig { Handler = mock });
 
         var login = await client.LoginAsync("csdev", "Pass#1234");
         if (login.Token != "cs_tok_1") throw new Exception("login failed");
@@ -22,8 +22,8 @@ internal static class Program
         await client.DeleteAsync("users", "u1");
         bool threw404 = false;
         try { await client.GetAsync<Dictionary<string, string>>("users", "u1"); }
-        catch (SonaException ex) when (ex.StatusCode == 404 && ex.Code == "NOT_FOUND") { threw404 = true; }
-        if (!threw404) throw new Exception("expected 404 SonaException");
+        catch (QuickException ex) when (ex.StatusCode == 404 && ex.Code == "NOT_FOUND") { threw404 = true; }
+        if (!threw404) throw new Exception("expected 404 QuickException");
 
         var q = await client.QueryAsync("SELECT id, name FROM users WHERE id = $1;", null, [42]);
         if (q.RowsAffected != 1) throw new Exception("query failed");
@@ -43,11 +43,11 @@ internal static class Program
         }
         if (mock.LastAuth != "Bearer cs_tok_1") throw new Exception("auth header mismatch");
 
-        using var timeoutClient = new SonaClient(new SonaClientConfig { Timeout = TimeSpan.FromMilliseconds(50), Handler = new TimeoutHandler() });
+        using var timeoutClient = new QuickClient(new QuickClientConfig { Timeout = TimeSpan.FromMilliseconds(50), Handler = new TimeoutHandler() });
         bool timedOut = false;
         try { await timeoutClient.HealthAsync(); }
-        catch (SonaTimeoutException) { timedOut = true; }
-        if (!timedOut) throw new Exception("expected SonaTimeoutException");
+        catch (QuickTimeoutException) { timedOut = true; }
+        if (!timedOut) throw new Exception("expected QuickTimeoutException");
 
         Console.WriteLine("C# SDK tests passed!");
     }

@@ -1,4 +1,4 @@
-export interface SonaClientConfig {
+export interface QuickClientConfig {
   baseUrl?: string;
   database?: string;
   apiKey?: string;
@@ -38,7 +38,7 @@ export interface TableInfo {
   record_count: number;
 }
 
-export interface SonaRecord<T = unknown> {
+export interface QuickRecord<T = unknown> {
   database: string;
   table: string;
   key: string;

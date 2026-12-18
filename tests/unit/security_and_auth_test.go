@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/auth"
-	"github.com/sonadb/sona-db/internal/security"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/auth"
+	"github.com/quickdb/quick-db/internal/security"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 func fastArgonParams() security.Argon2idParams {
@@ -21,7 +21,7 @@ func fastArgonParams() security.Argon2idParams {
 }
 
 func TestArgon2idPasswordHashingAndTokens(t *testing.T) {
-	hash, err := security.HashPassword("SonaSecure#2026", fastArgonParams())
+	hash, err := security.HashPassword("QuickSecure#2026", fastArgonParams())
 	if err != nil {
 		t.Fatalf("hash password: %v", err)
 	}
@@ -29,7 +29,7 @@ func TestArgon2idPasswordHashingAndTokens(t *testing.T) {
 		t.Fatalf("unexpected PHC hash format: %s", hash)
 	}
 
-	ok, err := security.VerifyPassword("SonaSecure#2026", hash)
+	ok, err := security.VerifyPassword("QuickSecure#2026", hash)
 	if err != nil || !ok {
 		t.Fatalf("expected password verification to pass, ok=%v err=%v", ok, err)
 	}
@@ -55,7 +55,7 @@ func TestArgon2idPasswordHashingAndTokens(t *testing.T) {
 	}
 
 	// Tampered token must be rejected.
-	if _, err := tm.Verify(tok + "tamper"); !sonaerr.Is(err, sonaerr.ErrUnauthorized) {
+	if _, err := tm.Verify(tok + "tamper"); !qdberr.Is(err, qdberr.ErrUnauthorized) {
 		t.Fatalf("expected ErrUnauthorized for tampered token, got %v", err)
 	}
 }
@@ -71,7 +71,7 @@ func TestAuthRBACDatabaseIsolationAndAPIKeyPersistence(t *testing.T) {
 	if _, err := mgr.BootstrapAdmin("root", "RootPass#123"); err != nil {
 		t.Fatalf("bootstrap admin: %v", err)
 	}
-	if _, err := mgr.BootstrapAdmin("root2", "RootPass#123"); !sonaerr.Is(err, sonaerr.ErrForbidden) {
+	if _, err := mgr.BootstrapAdmin("root2", "RootPass#123"); !qdberr.Is(err, qdberr.ErrForbidden) {
 		t.Fatalf("expected second bootstrap to fail with ErrForbidden, got %v", err)
 	}
 
@@ -89,10 +89,10 @@ func TestAuthRBACDatabaseIsolationAndAPIKeyPersistence(t *testing.T) {
 	if err := auth.Authorize(devP, "db_a", auth.ActionWrite); err != nil {
 		t.Fatalf("dev_a should write db_a: %v", err)
 	}
-	if err := auth.Authorize(devP, "db_b", auth.ActionRead); !sonaerr.Is(err, sonaerr.ErrForbidden) {
+	if err := auth.Authorize(devP, "db_b", auth.ActionRead); !qdberr.Is(err, qdberr.ErrForbidden) {
 		t.Fatalf("dev_a should be forbidden on db_b, got %v", err)
 	}
-	if err := auth.Authorize(devP, "", auth.ActionAdmin); !sonaerr.Is(err, sonaerr.ErrForbidden) {
+	if err := auth.Authorize(devP, "", auth.ActionAdmin); !qdberr.Is(err, qdberr.ErrForbidden) {
 		t.Fatalf("dev_a should be forbidden from admin actions, got %v", err)
 	}
 
@@ -103,7 +103,7 @@ func TestAuthRBACDatabaseIsolationAndAPIKeyPersistence(t *testing.T) {
 	if err := auth.Authorize(roP, "db_a", auth.ActionRead); err != nil {
 		t.Fatalf("reader_a should read db_a: %v", err)
 	}
-	if err := auth.Authorize(roP, "db_a", auth.ActionWrite); !sonaerr.Is(err, sonaerr.ErrForbidden) {
+	if err := auth.Authorize(roP, "db_a", auth.ActionWrite); !qdberr.Is(err, qdberr.ErrForbidden) {
 		t.Fatalf("reader_a should not write db_a, got %v", err)
 	}
 
@@ -128,7 +128,7 @@ func TestAuthRBACDatabaseIsolationAndAPIKeyPersistence(t *testing.T) {
 	if err := mgr2.RevokeAPIKey(keyMeta.ID, devP); err != nil {
 		t.Fatalf("revoke api key: %v", err)
 	}
-	if _, err := mgr2.AuthenticateAPIKey(plaintext); !sonaerr.Is(err, sonaerr.ErrUnauthorized) {
+	if _, err := mgr2.AuthenticateAPIKey(plaintext); !qdberr.Is(err, qdberr.ErrUnauthorized) {
 		t.Fatalf("expected ErrUnauthorized for revoked API key, got %v", err)
 	}
 }

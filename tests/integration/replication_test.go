@@ -5,11 +5,11 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/sonadb/sona-db/internal/engine"
-	"github.com/sonadb/sona-db/internal/replication"
-	"github.com/sonadb/sona-db/internal/server"
-	"github.com/sonadb/sona-db/pkg/config"
-	"github.com/sonadb/sona-db/pkg/protocol"
+	"github.com/quickdb/quick-db/internal/engine"
+	"github.com/quickdb/quick-db/internal/replication"
+	"github.com/quickdb/quick-db/internal/server"
+	"github.com/quickdb/quick-db/pkg/config"
+	"github.com/quickdb/quick-db/pkg/protocol"
 )
 
 func TestPrimaryReplicaReplicationAndPromotion(t *testing.T) {

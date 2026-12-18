@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 func TestSQLEndToEndSchemaQueriesIndexesAndAggregates(t *testing.T) {
@@ -34,10 +34,10 @@ func TestSQLEndToEndSchemaQueriesIndexesAndAggregates(t *testing.T) {
 	// Multi-row INSERT
 	insertSQL := `
 		INSERT INTO users (id, email, name, tier, age) VALUES
-			(1, 'ada@sona.dev', 'Ada', 'pro', 36),
-			(2, 'linus@sona.dev', 'Linus', 'enterprise', 54),
-			(3, 'grace@sona.dev', 'Grace', 'pro', 42),
-			(4, 'alan@sona.dev', 'Alan', 'free', 29);
+			(1, 'ada@quickdb.dev', 'Ada', 'pro', 36),
+			(2, 'linus@quickdb.dev', 'Linus', 'enterprise', 54),
+			(3, 'grace@quickdb.dev', 'Grace', 'pro', 42),
+			(4, 'alan@quickdb.dev', 'Alan', 'free', 29);
 	`
 	insRes, err := eng.ExecuteSQL("shop", insertSQL)
 	if err != nil {
@@ -48,13 +48,13 @@ func TestSQLEndToEndSchemaQueriesIndexesAndAggregates(t *testing.T) {
 	}
 
 	// Constraint checks: NOT NULL, PRIMARY KEY duplicate, UNIQUE duplicate
-	if _, err := eng.ExecuteSQL("shop", `INSERT INTO users (id, email, name) VALUES (5, 'x@sona.dev', NULL);`); !sonaerr.Is(err, sonaerr.ErrInvalidInput) {
+	if _, err := eng.ExecuteSQL("shop", `INSERT INTO users (id, email, name) VALUES (5, 'x@quickdb.dev', NULL);`); !qdberr.Is(err, qdberr.ErrInvalidInput) {
 		t.Fatalf("expected ErrInvalidInput for NOT NULL violation, got %v", err)
 	}
-	if _, err := eng.ExecuteSQL("shop", `INSERT INTO users (id, email, name) VALUES (1, 'other@sona.dev', 'DupPK');`); !sonaerr.Is(err, sonaerr.ErrKeyExists) {
+	if _, err := eng.ExecuteSQL("shop", `INSERT INTO users (id, email, name) VALUES (1, 'other@quickdb.dev', 'DupPK');`); !qdberr.Is(err, qdberr.ErrKeyExists) {
 		t.Fatalf("expected ErrKeyExists for duplicate PRIMARY KEY, got %v", err)
 	}
-	if _, err := eng.ExecuteSQL("shop", `INSERT INTO users (id, email, name) VALUES (5, 'ada@sona.dev', 'DupEmail');`); !sonaerr.Is(err, sonaerr.ErrAlreadyExists) {
+	if _, err := eng.ExecuteSQL("shop", `INSERT INTO users (id, email, name) VALUES (5, 'ada@quickdb.dev', 'DupEmail');`); !qdberr.Is(err, qdberr.ErrAlreadyExists) {
 		t.Fatalf("expected ErrAlreadyExists for duplicate UNIQUE email, got %v", err)
 	}
 

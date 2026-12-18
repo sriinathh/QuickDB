@@ -3,7 +3,7 @@ package query
 import (
 	"fmt"
 
-	"github.com/sonadb/sona-db/internal/schema"
+	"github.com/quickdb/quick-db/internal/schema"
 )
 
 // PlanType identifies the physical access path chosen by the query planner.

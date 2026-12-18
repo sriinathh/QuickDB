@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/engine"
-	"github.com/sonadb/sona-db/internal/server"
-	"github.com/sonadb/sona-db/pkg/config"
-	"github.com/sonadb/sona-db/pkg/protocol"
+	"github.com/quickdb/quick-db/internal/engine"
+	"github.com/quickdb/quick-db/internal/server"
+	"github.com/quickdb/quick-db/pkg/config"
+	"github.com/quickdb/quick-db/pkg/protocol"
 )
 
 // handlerTransport routes http.Client requests directly through an http.Handler
@@ -117,7 +117,7 @@ func TestServerTCPBootstrapAndGracefulShutdown(t *testing.T) {
 
 func TestServerCRUDAndRestartPersistence(t *testing.T) {
 	dataDir := t.TempDir()
-	const baseURL = "http://sona.local"
+	const baseURL = "http://quickdb.local"
 
 	// Phase A: Boot first server instance and execute full CRUD via HTTP REST API.
 	eng1, srv1 := openServerInstance(t, dataDir)
@@ -137,22 +137,22 @@ func TestServerCRUDAndRestartPersistence(t *testing.T) {
 		t.Fatalf("unexpected health status: %+v", health)
 	}
 
-	if code := doJSON(t, client1, http.MethodPost, baseURL+"/api/v1/databases", protocol.CreateDatabaseRequest{Name: "sona_app"}, nil); code != http.StatusCreated {
+	if code := doJSON(t, client1, http.MethodPost, baseURL+"/api/v1/databases", protocol.CreateDatabaseRequest{Name: "quickdb_app"}, nil); code != http.StatusCreated {
 		t.Fatalf("expected 201 create database, got %d", code)
 	}
-	if code := doJSON(t, client1, http.MethodPost, baseURL+"/api/v1/databases/sona_app/tables", protocol.CreateTableRequest{Name: "accounts"}, nil); code != http.StatusCreated {
+	if code := doJSON(t, client1, http.MethodPost, baseURL+"/api/v1/databases/quickdb_app/tables", protocol.CreateTableRequest{Name: "accounts"}, nil); code != http.StatusCreated {
 		t.Fatalf("expected 201 create table, got %d", code)
 	}
 
 	var rec1 protocol.RecordResponse
-	if code := doJSON(t, client1, http.MethodPost, baseURL+"/api/v1/databases/sona_app/tables/accounts/records", map[string]any{
+	if code := doJSON(t, client1, http.MethodPost, baseURL+"/api/v1/databases/quickdb_app/tables/accounts/records", map[string]any{
 		"key":   "acct-1",
 		"value": map[string]any{"owner": "Alice", "balance": 500},
 	}, &rec1); code != http.StatusCreated {
 		t.Fatalf("expected 201 insert acct-1, got %d", code)
 	}
 
-	if code := doJSON(t, client1, http.MethodPost, baseURL+"/api/v1/databases/sona_app/tables/accounts/records", map[string]any{
+	if code := doJSON(t, client1, http.MethodPost, baseURL+"/api/v1/databases/quickdb_app/tables/accounts/records", map[string]any{
 		"key":   "acct-2",
 		"value": map[string]any{"owner": "Bob", "balance": 300},
 	}, nil); code != http.StatusCreated {
@@ -160,7 +160,7 @@ func TestServerCRUDAndRestartPersistence(t *testing.T) {
 	}
 
 	// Duplicate insert must fail with 409 Conflict.
-	if code := doJSON(t, client1, http.MethodPost, baseURL+"/api/v1/databases/sona_app/tables/accounts/records", map[string]any{
+	if code := doJSON(t, client1, http.MethodPost, baseURL+"/api/v1/databases/quickdb_app/tables/accounts/records", map[string]any{
 		"key":   "acct-1",
 		"value": map[string]any{"owner": "Duplicate"},
 	}, nil); code != http.StatusConflict {
@@ -168,12 +168,12 @@ func TestServerCRUDAndRestartPersistence(t *testing.T) {
 	}
 
 	// Update acct-1 and delete acct-2.
-	if code := doJSON(t, client1, http.MethodPut, baseURL+"/api/v1/databases/sona_app/tables/accounts/records/acct-1", map[string]any{
+	if code := doJSON(t, client1, http.MethodPut, baseURL+"/api/v1/databases/quickdb_app/tables/accounts/records/acct-1", map[string]any{
 		"value": map[string]any{"owner": "Alice", "balance": 750},
 	}, nil); code != http.StatusOK {
 		t.Fatalf("expected 200 update acct-1, got %d", code)
 	}
-	if code := doJSON(t, client1, http.MethodDelete, baseURL+"/api/v1/databases/sona_app/tables/accounts/records/acct-2", nil, nil); code != http.StatusOK {
+	if code := doJSON(t, client1, http.MethodDelete, baseURL+"/api/v1/databases/quickdb_app/tables/accounts/records/acct-2", nil, nil); code != http.StatusOK {
 		t.Fatalf("expected 200 delete acct-2, got %d", code)
 	}
 
@@ -199,7 +199,7 @@ func TestServerCRUDAndRestartPersistence(t *testing.T) {
 	client2 := newHandlerClient(srv2.Handler())
 
 	var listResp protocol.ListRecordsResponse
-	if code := doJSON(t, client2, http.MethodGet, baseURL+"/api/v1/databases/sona_app/tables/accounts/records", nil, &listResp); code != http.StatusOK {
+	if code := doJSON(t, client2, http.MethodGet, baseURL+"/api/v1/databases/quickdb_app/tables/accounts/records", nil, &listResp); code != http.StatusOK {
 		t.Fatalf("expected 200 scan after restart, got %d", code)
 	}
 	if listResp.Count != 1 || listResp.Records[0].Key != "acct-1" {
@@ -207,7 +207,7 @@ func TestServerCRUDAndRestartPersistence(t *testing.T) {
 	}
 
 	var gotAcct1 protocol.RecordResponse
-	if code := doJSON(t, client2, http.MethodGet, baseURL+"/api/v1/databases/sona_app/tables/accounts/records/acct-1", nil, &gotAcct1); code != http.StatusOK {
+	if code := doJSON(t, client2, http.MethodGet, baseURL+"/api/v1/databases/quickdb_app/tables/accounts/records/acct-1", nil, &gotAcct1); code != http.StatusOK {
 		t.Fatalf("expected 200 get acct-1 after restart, got %d", code)
 	}
 	var payload map[string]any
@@ -219,13 +219,13 @@ func TestServerCRUDAndRestartPersistence(t *testing.T) {
 	}
 
 	// Deleted record must remain 404 after restart.
-	if code := doJSON(t, client2, http.MethodGet, baseURL+"/api/v1/databases/sona_app/tables/accounts/records/acct-2", nil, nil); code != http.StatusNotFound {
+	if code := doJSON(t, client2, http.MethodGet, baseURL+"/api/v1/databases/quickdb_app/tables/accounts/records/acct-2", nil, nil); code != http.StatusNotFound {
 		t.Fatalf("expected 404 for deleted acct-2 after restart, got %d", code)
 	}
 
 	// Subsequent write after restart succeeds with strictly higher LSN.
 	var rec3 protocol.RecordResponse
-	if code := doJSON(t, client2, http.MethodPost, baseURL+"/api/v1/databases/sona_app/tables/accounts/records", map[string]any{
+	if code := doJSON(t, client2, http.MethodPost, baseURL+"/api/v1/databases/quickdb_app/tables/accounts/records", map[string]any{
 		"key":   "acct-3",
 		"value": map[string]any{"owner": "Charlie", "balance": 120},
 	}, &rec3); code != http.StatusCreated {

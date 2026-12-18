@@ -5,17 +5,17 @@ import (
 	"math"
 	"time"
 
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
-// InvoiceLineItem captures a metered or base charge inside a SONA Cloud invoice.
+// InvoiceLineItem captures a metered or base charge inside a QuickDB Cloud invoice.
 type InvoiceLineItem struct {
 	Description string `json:"description"`
 	Quantity    string `json:"quantity"`
 	AmountCents int64  `json:"amount_cents"`
 }
 
-// Invoice represents a persisted SONA Cloud billing statement for an organization.
+// Invoice represents a persisted QuickDB Cloud billing statement for an organization.
 type Invoice struct {
 	ID            string            `json:"id"`
 	OrgSlug       string            `json:"org_slug"`
@@ -38,15 +38,15 @@ func (m *Manager) GenerateInvoice(slug string, storageBytes int64, actor string,
 
 	org, ok := m.orgs[slug]
 	if !ok {
-		return Invoice{}, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("organization %q not found", slug), sonaerr.ErrNotFound)
+		return Invoice{}, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("organization %q not found", slug), qdberr.ErrNotFound)
 	}
 	if !isAdmin && !isMember(org, actor) {
-		return Invoice{}, sonaerr.Wrap(sonaerr.CodeForbidden, fmt.Sprintf("access denied for organization %q", slug), sonaerr.ErrForbidden)
+		return Invoice{}, qdberr.Wrap(qdberr.CodeForbidden, fmt.Sprintf("access denied for organization %q", slug), qdberr.ErrForbidden)
 	}
 
 	plan, ok := GetPlan(org.PlanID)
 	if !ok {
-		return Invoice{}, sonaerr.Wrap(sonaerr.CodeInternal, fmt.Sprintf("invalid plan %q on org", org.PlanID), sonaerr.ErrInvalidInput)
+		return Invoice{}, qdberr.Wrap(qdberr.CodeInternal, fmt.Sprintf("invalid plan %q on org", org.PlanID), qdberr.ErrInvalidInput)
 	}
 
 	now := time.Now().UTC()
@@ -113,10 +113,10 @@ func (m *Manager) ListInvoices(slug, actor string, isAdmin bool) ([]Invoice, err
 
 	org, ok := m.orgs[slug]
 	if !ok {
-		return nil, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("organization %q not found", slug), sonaerr.ErrNotFound)
+		return nil, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("organization %q not found", slug), qdberr.ErrNotFound)
 	}
 	if !isAdmin && !isMember(org, actor) {
-		return nil, sonaerr.Wrap(sonaerr.CodeForbidden, fmt.Sprintf("access denied for organization %q", slug), sonaerr.ErrForbidden)
+		return nil, qdberr.Wrap(qdberr.CodeForbidden, fmt.Sprintf("access denied for organization %q", slug), qdberr.ErrForbidden)
 	}
 
 	var out []Invoice

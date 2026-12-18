@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/sonadb/sona-db/internal/schema"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/schema"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 // EvalExpr evaluates a scalar SQL expression against a single row.
@@ -21,7 +21,7 @@ func EvalExprWithParams(expr Expr, row schema.Row, params []schema.Value) (schem
 
 	case ParamExpr:
 		if e.Index <= 0 || e.Index > len(params) {
-			return schema.Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("missing parameter $%d", e.Index), sonaerr.ErrInvalidInput)
+			return schema.Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("missing parameter $%d", e.Index), qdberr.ErrInvalidInput)
 		}
 		return params[e.Index-1], nil
 
@@ -36,12 +36,12 @@ func EvalExprWithParams(expr Expr, row schema.Row, params []schema.Value) (schem
 					return val, nil
 				}
 			}
-			return schema.Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unknown column %q.%q", e.Table, e.Name), sonaerr.ErrInvalidInput)
+			return schema.Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unknown column %q.%q", e.Table, e.Name), qdberr.ErrInvalidInput)
 		}
 		if val, ok := lookupRowColumn(row, e.Name); ok {
 			return val, nil
 		}
-		return schema.Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unknown column %q", e.Name), sonaerr.ErrInvalidInput)
+		return schema.Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unknown column %q", e.Name), qdberr.ErrInvalidInput)
 
 	case UnaryExpr:
 		val, err := EvalExprWithParams(e.Right, row, params)
@@ -64,7 +64,7 @@ func EvalExprWithParams(expr Expr, row schema.Row, params []schema.Value) (schem
 			if val.Type == schema.TypeFloat {
 				return schema.FloatValue(-val.Float), nil
 			}
-			return schema.Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, "unary '-' requires a numeric operand", sonaerr.ErrInvalidInput)
+			return schema.Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, "unary '-' requires a numeric operand", qdberr.ErrInvalidInput)
 		case "+":
 			if val.IsNull() {
 				return schema.NullValue(), nil
@@ -72,9 +72,9 @@ func EvalExprWithParams(expr Expr, row schema.Row, params []schema.Value) (schem
 			if val.IsNumeric() {
 				return val, nil
 			}
-			return schema.Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, "unary '+' requires a numeric operand", sonaerr.ErrInvalidInput)
+			return schema.Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, "unary '+' requires a numeric operand", qdberr.ErrInvalidInput)
 		default:
-			return schema.Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unsupported unary operator %q", e.Op), sonaerr.ErrInvalidInput)
+			return schema.Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unsupported unary operator %q", e.Op), qdberr.ErrInvalidInput)
 		}
 
 	case IsNullExpr:
@@ -144,7 +144,7 @@ func EvalExprWithParams(expr Expr, row schema.Row, params []schema.Value) (schem
 		return evalScalarCallWithParams(e, row, params)
 
 	default:
-		return schema.Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, "unsupported expression node", sonaerr.ErrInvalidInput)
+		return schema.Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, "unsupported expression node", qdberr.ErrInvalidInput)
 	}
 }
 
@@ -233,12 +233,12 @@ func evalBinaryWithParams(e BinaryExpr, row schema.Row, params []schema.Value) (
 		return evalArithmetic(e.Op, lv, rv)
 	}
 
-	return schema.Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unsupported binary operator %q", e.Op), sonaerr.ErrInvalidInput)
+	return schema.Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unsupported binary operator %q", e.Op), qdberr.ErrInvalidInput)
 }
 
 func evalArithmetic(op string, lv, rv schema.Value) (schema.Value, error) {
 	if !lv.IsNumeric() || !rv.IsNumeric() {
-		return schema.Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("operator %q requires numeric operands", op), sonaerr.ErrInvalidInput)
+		return schema.Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("operator %q requires numeric operands", op), qdberr.ErrInvalidInput)
 	}
 	if lv.Type == schema.TypeInt && rv.Type == schema.TypeInt {
 		switch op {
@@ -250,7 +250,7 @@ func evalArithmetic(op string, lv, rv schema.Value) (schema.Value, error) {
 			return schema.IntValue(lv.Int * rv.Int), nil
 		case "/":
 			if rv.Int == 0 {
-				return schema.Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, "division by zero", sonaerr.ErrInvalidInput)
+				return schema.Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, "division by zero", qdberr.ErrInvalidInput)
 			}
 			return schema.IntValue(lv.Int / rv.Int), nil
 		}
@@ -267,18 +267,18 @@ func evalArithmetic(op string, lv, rv schema.Value) (schema.Value, error) {
 		return schema.FloatValue(lf * rf), nil
 	case "/":
 		if rf == 0 {
-			return schema.Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, "division by zero", sonaerr.ErrInvalidInput)
+			return schema.Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, "division by zero", qdberr.ErrInvalidInput)
 		}
 		return schema.FloatValue(lf / rf), nil
 	}
-	return schema.Value{}, sonaerr.ErrInvalidInput
+	return schema.Value{}, qdberr.ErrInvalidInput
 }
 
 func evalScalarCallWithParams(c CallExpr, row schema.Row, params []schema.Value) (schema.Value, error) {
 	switch c.Name {
 	case "LOWER":
 		if len(c.Args) != 1 {
-			return schema.Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, "LOWER expects 1 argument", sonaerr.ErrInvalidInput)
+			return schema.Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, "LOWER expects 1 argument", qdberr.ErrInvalidInput)
 		}
 		v, err := EvalExprWithParams(c.Args[0], row, params)
 		if err != nil {
@@ -291,7 +291,7 @@ func evalScalarCallWithParams(c CallExpr, row schema.Row, params []schema.Value)
 
 	case "UPPER":
 		if len(c.Args) != 1 {
-			return schema.Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, "UPPER expects 1 argument", sonaerr.ErrInvalidInput)
+			return schema.Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, "UPPER expects 1 argument", qdberr.ErrInvalidInput)
 		}
 		v, err := EvalExprWithParams(c.Args[0], row, params)
 		if err != nil {
@@ -304,7 +304,7 @@ func evalScalarCallWithParams(c CallExpr, row schema.Row, params []schema.Value)
 
 	case "LENGTH":
 		if len(c.Args) != 1 {
-			return schema.Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, "LENGTH expects 1 argument", sonaerr.ErrInvalidInput)
+			return schema.Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, "LENGTH expects 1 argument", qdberr.ErrInvalidInput)
 		}
 		v, err := EvalExprWithParams(c.Args[0], row, params)
 		if err != nil {
@@ -328,7 +328,7 @@ func evalScalarCallWithParams(c CallExpr, row schema.Row, params []schema.Value)
 		return schema.NullValue(), nil
 
 	default:
-		return schema.Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unknown function %q", c.Name), sonaerr.ErrInvalidInput)
+		return schema.Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unknown function %q", c.Name), qdberr.ErrInvalidInput)
 	}
 }
 

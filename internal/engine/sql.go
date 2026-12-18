@@ -7,12 +7,12 @@ import (
 	"sort"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/indexing"
-	"github.com/sonadb/sona-db/internal/query"
-	"github.com/sonadb/sona-db/internal/schema"
-	"github.com/sonadb/sona-db/internal/storage"
-	"github.com/sonadb/sona-db/internal/wal"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/indexing"
+	"github.com/quickdb/quick-db/internal/query"
+	"github.com/quickdb/quick-db/internal/schema"
+	"github.com/quickdb/quick-db/internal/storage"
+	"github.com/quickdb/quick-db/internal/wal"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 // PreparedStatement stores a pre-parsed SQL AST scoped to a database for parameterized execution.
@@ -39,7 +39,7 @@ func (e *Engine) ExecuteSQLWithParams(dbName, sqlText string, rawParams []any) (
 	defer e.mu.Unlock()
 
 	if e.closed {
-		return query.Result{}, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return query.Result{}, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	return query.ExecuteWithParams(&sqlBackend{eng: e}, dbName, sqlText, params)
 }
@@ -99,10 +99,10 @@ func (e *Engine) ClosePrepared(id string) error {
 	e.preparedMu.Lock()
 	defer e.preparedMu.Unlock()
 	if e.prepared == nil {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("prepared statement %q not found", id), sonaerr.ErrNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("prepared statement %q not found", id), qdberr.ErrNotFound)
 	}
 	if _, ok := e.prepared[id]; !ok {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("prepared statement %q not found", id), sonaerr.ErrNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("prepared statement %q not found", id), qdberr.ErrNotFound)
 	}
 	delete(e.prepared, id)
 	return nil
@@ -112,7 +112,7 @@ func (e *Engine) ClosePrepared(id string) error {
 func (e *Engine) ExecutePrepared(id string, rawParams []any) (query.Result, error) {
 	ps, ok := e.GetPrepared(id)
 	if !ok {
-		return query.Result{}, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("prepared statement %q not found", id), sonaerr.ErrNotFound)
+		return query.Result{}, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("prepared statement %q not found", id), qdberr.ErrNotFound)
 	}
 	params, err := convertRawParams(rawParams)
 	if err != nil {
@@ -121,7 +121,7 @@ func (e *Engine) ExecutePrepared(id string, rawParams []any) (query.Result, erro
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.closed {
-		return query.Result{}, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return query.Result{}, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	return query.ExecuteStmtWithParams(&sqlBackend{eng: e}, ps.Database, ps.Stmt, params)
 }
@@ -157,7 +157,7 @@ func convertRawParams(raw []any) ([]schema.Value, error) {
 			} else if fv, err := v.Float64(); err == nil {
 				out[i] = schema.FloatValue(fv)
 			} else {
-				return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("invalid numeric parameter at index %d", i+1), sonaerr.ErrInvalidInput)
+				return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("invalid numeric parameter at index %d", i+1), qdberr.ErrInvalidInput)
 			}
 		case string:
 			out[i] = schema.TextValue(v)
@@ -175,7 +175,7 @@ func (e *Engine) CreateSQLTable(dbName string, ts schema.TableSchema) error {
 	defer e.mu.Unlock()
 
 	if e.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	return e.createSQLTableLocked(dbName, ts)
 }
@@ -193,7 +193,7 @@ func (e *Engine) CreateIndex(dbName string, def schema.IndexDef) error {
 	defer e.mu.Unlock()
 
 	if e.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	return e.createIndexLocked(dbName, def)
 }
@@ -204,7 +204,7 @@ func (e *Engine) DropIndex(dbName, tableName, indexName string) error {
 	defer e.mu.Unlock()
 
 	if e.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	return e.dropIndexLocked(dbName, tableName, indexName)
 }
@@ -215,13 +215,13 @@ func (e *Engine) ListIndexes(dbName, tableName string) ([]schema.IndexDef, error
 	defer e.mu.RUnlock()
 
 	if e.closed {
-		return nil, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return nil, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	if !e.store.DatabaseExists(dbName) {
-		return nil, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("database %q not found", dbName), sonaerr.ErrDatabaseNotFound)
+		return nil, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("database %q not found", dbName), qdberr.ErrDatabaseNotFound)
 	}
 	if !e.store.TableExists(dbName, tableName) {
-		return nil, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, tableName), sonaerr.ErrTableNotFound)
+		return nil, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, tableName), qdberr.ErrTableNotFound)
 	}
 	return e.idxMgr.ListIndexes(dbName, tableName), nil
 }
@@ -309,10 +309,10 @@ func (e *Engine) createSQLTableLocked(dbName string, ts schema.TableSchema) erro
 		return err
 	}
 	if !e.store.DatabaseExists(dbName) {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("database %q not found", dbName), sonaerr.ErrDatabaseNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("database %q not found", dbName), qdberr.ErrDatabaseNotFound)
 	}
 	if e.store.TableExists(dbName, ts.Table) {
-		return sonaerr.Wrap(sonaerr.CodeAlreadyExists, fmt.Sprintf("table %q.%q already exists", dbName, ts.Table), sonaerr.ErrTableExists)
+		return qdberr.Wrap(qdberr.CodeAlreadyExists, fmt.Sprintf("table %q.%q already exists", dbName, ts.Table), qdberr.ErrTableExists)
 	}
 
 	ts.Database = dbName
@@ -321,7 +321,7 @@ func (e *Engine) createSQLTableLocked(dbName string, ts schema.TableSchema) erro
 	}
 	schemaBytes, err := json.Marshal(ts)
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to encode table schema", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to encode table schema", err)
 	}
 
 	lsn, err := e.wal.Append(wal.Entry{
@@ -378,25 +378,25 @@ func (e *Engine) createIndexLocked(dbName string, def schema.IndexDef) error {
 	ts, hasSchema := e.store.GetTableSchema(dbName, def.Table)
 	if !hasSchema {
 		if !e.store.TableExists(dbName, def.Table) {
-			return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, def.Table), sonaerr.ErrTableNotFound)
+			return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, def.Table), qdberr.ErrTableNotFound)
 		}
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("table %q.%q has no SQL schema", dbName, def.Table), sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("table %q.%q has no SQL schema", dbName, def.Table), qdberr.ErrInvalidInput)
 	}
 	colDef, ok := ts.Column(def.Column)
 	if !ok {
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("column %q not found on %s.%s", def.Column, dbName, def.Table), sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("column %q not found on %s.%s", def.Column, dbName, def.Table), qdberr.ErrInvalidInput)
 	}
 	def.Column = colDef.Name
 
 	for _, existing := range e.idxMgr.ListIndexes(dbName, def.Table) {
 		if existing.Name == def.Name {
-			return sonaerr.Wrap(sonaerr.CodeAlreadyExists, fmt.Sprintf("index %q already exists", def.Name), sonaerr.ErrAlreadyExists)
+			return qdberr.Wrap(qdberr.CodeAlreadyExists, fmt.Sprintf("index %q already exists", def.Name), qdberr.ErrAlreadyExists)
 		}
 	}
 
 	defJSON, err := json.Marshal(def)
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to encode index definition", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to encode index definition", err)
 	}
 	lsn, err := e.wal.Append(wal.Entry{
 		Op:       wal.OpCreateIndex,
@@ -443,7 +443,7 @@ func (e *Engine) dropIndexLocked(dbName, tableName, indexName string) error {
 		return err
 	}
 	if !e.store.TableExists(dbName, tableName) {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, tableName), sonaerr.ErrTableNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, tableName), qdberr.ErrTableNotFound)
 	}
 
 	// Validate index exists and is droppable before appending to WAL.
@@ -451,14 +451,14 @@ func (e *Engine) dropIndexLocked(dbName, tableName, indexName string) error {
 	for _, idx := range e.idxMgr.ListIndexes(dbName, tableName) {
 		if idx.Name == indexName {
 			if idx.Primary {
-				return sonaerr.Wrap(sonaerr.CodeInvalidInput, "cannot drop primary key index directly", sonaerr.ErrInvalidInput)
+				return qdberr.Wrap(qdberr.CodeInvalidInput, "cannot drop primary key index directly", qdberr.ErrInvalidInput)
 			}
 			found = true
 			break
 		}
 	}
 	if !found {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("index %q not found on %s.%s", indexName, dbName, tableName), sonaerr.ErrNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("index %q not found on %s.%s", indexName, dbName, tableName), qdberr.ErrNotFound)
 	}
 
 	lsn, err := e.wal.Append(wal.Entry{
@@ -556,7 +556,7 @@ func (b *sqlBackend) IndexSearchRange(db, table, idxName string, low *schema.Val
 func (b *sqlBackend) ScanTableRows(db, table string) ([]query.RowEntry, error) {
 	ts, ok := b.eng.store.GetTableSchema(db, table)
 	if !ok {
-		return nil, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q has no SQL schema", db, table), sonaerr.ErrTableNotFound)
+		return nil, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q has no SQL schema", db, table), qdberr.ErrTableNotFound)
 	}
 	recs, err := b.eng.store.ScanRecords(db, table)
 	if err != nil {
@@ -576,11 +576,11 @@ func (b *sqlBackend) ScanTableRows(db, table string) ([]query.RowEntry, error) {
 func (b *sqlBackend) GetRowByKey(db, table, recordKey string) (schema.Row, bool, error) {
 	ts, ok := b.eng.store.GetTableSchema(db, table)
 	if !ok {
-		return nil, false, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q has no SQL schema", db, table), sonaerr.ErrTableNotFound)
+		return nil, false, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q has no SQL schema", db, table), qdberr.ErrTableNotFound)
 	}
 	rec, err := b.eng.store.GetRecord(db, table, recordKey)
 	if err != nil {
-		if sonaerr.Is(err, sonaerr.ErrKeyNotFound) {
+		if qdberr.Is(err, qdberr.ErrKeyNotFound) {
 			return nil, false, nil
 		}
 		return nil, false, err
@@ -595,14 +595,14 @@ func (b *sqlBackend) GetRowByKey(db, table, recordKey string) (schema.Row, bool,
 func (b *sqlBackend) InsertRow(db, table, recordKey string, row schema.Row) error {
 	ts, ok := b.eng.store.GetTableSchema(db, table)
 	if !ok {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q has no SQL schema", db, table), sonaerr.ErrTableNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q has no SQL schema", db, table), qdberr.ErrTableNotFound)
 	}
 	exists, err := b.eng.store.HasKey(db, table, recordKey)
 	if err != nil {
 		return err
 	}
 	if exists {
-		return sonaerr.Wrap(sonaerr.CodeAlreadyExists, fmt.Sprintf("duplicate primary key %q in %s.%s", recordKey, db, table), sonaerr.ErrKeyExists)
+		return qdberr.Wrap(qdberr.CodeAlreadyExists, fmt.Sprintf("duplicate primary key %q in %s.%s", recordKey, db, table), qdberr.ErrKeyExists)
 	}
 
 	encoded, err := schema.EncodeRow(ts, row)
@@ -622,7 +622,7 @@ func (b *sqlBackend) InsertRow(db, table, recordKey string, row schema.Row) erro
 func (b *sqlBackend) UpdateRow(db, table, recordKey string, oldRow, newRow schema.Row) error {
 	ts, ok := b.eng.store.GetTableSchema(db, table)
 	if !ok {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q has no SQL schema", db, table), sonaerr.ErrTableNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q has no SQL schema", db, table), qdberr.ErrTableNotFound)
 	}
 	encoded, err := schema.EncodeRow(ts, newRow)
 	if err != nil {

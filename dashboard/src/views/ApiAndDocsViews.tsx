@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   Trash2,
 } from "lucide-react";
-import type { SonaStudioClient } from "../api";
+import type { QuickStudioClient } from "../api";
 import { appConfig } from "../config";
 import { useToast } from "../components/ui/ToastProvider";
 import type {
@@ -36,7 +36,7 @@ import {
 } from "../components/ui/Primitives";
 
 interface ApiConnectionsViewProps {
-  client: SonaStudioClient;
+  client: QuickStudioClient;
   selectedDatabase: string;
   health: HealthResponse | null;
   readiness: ReadinessResponse | null;
@@ -160,9 +160,9 @@ export function ApiConnectionsView({
   const dbName = selectedDatabase || "shop";
   const sampleKey = newlyCreatedKey?.key || "YOUR_API_KEY";
   const httpUrl = appConfig.displayHttpUrl;
-  const pythonSnippet = `from sonadb import SonaClient
+  const pythonSnippet = `from quickdb import QuickClient
 
-client = SonaClient(
+client = QuickClient(
     base_url="${httpUrl}",
     database="${dbName}",
     api_key="${sampleKey}"
@@ -417,9 +417,9 @@ const SDK_EXAMPLES: Record<string, { label: string; install: string; code: strin
   python: {
     label: "Python",
     install: "pip install -e ./sdk/python",
-    code: `from sonadb import SonaClient
+    code: `from quickdb import QuickClient
 
-db = SonaClient("${appConfig.displayHttpUrl}", database="shop", api_key="sona_live_...")
+db = QuickClient("${appConfig.displayHttpUrl}", database="shop", api_key="quickdb_live_...")
 db.create_database("shop")
 db.query("CREATE TABLE students (id INT PRIMARY KEY, name TEXT, age INT)")
 db.query("INSERT INTO students VALUES ($1, $2, $3)", params=[1, "Aarav", 21])
@@ -429,11 +429,11 @@ print(rows)`,
   node: {
     label: "Node.js / TS",
     install: "npm install ./sdk/nodejs",
-    code: `import { SonaClient } from "sonadb-client";
+    code: `import { QuickClient } from "quickdb";
 
-const client = new SonaClient({
+const client = new QuickClient({
   baseUrl: "${appConfig.displayHttpUrl}",
-  apiKey: "sona_live_...",
+  apiKey: "quickdb_live_...",
 });
 
 await client.createDatabase("shop");
@@ -442,8 +442,8 @@ console.log(res.rows);`,
   },
   go: {
     label: "Go",
-    install: "import \"sonadb/sdk/go/sonadb\"",
-    code: `client := sonadb.New("${appConfig.displayHttpUrl}", sonadb.WithAPIKey("sona_live_..."))
+    install: "import \"github.com/quickdb/quick-db/sdk/golang\"",
+    code: `client := quickdb.New("${appConfig.displayHttpUrl}", quickdb.WithAPIKey("quickdb_live_..."))
 res, err := client.Query(ctx, "shop", "SELECT * FROM students", nil)
 if err != nil {
     log.Fatal(err)
@@ -453,8 +453,8 @@ fmt.Println(res.Rows)`,
   java: {
     label: "Java",
     install: "Add sdk/java Maven/Gradle source",
-    code: `SonaClient client = SonaClient.builder("${appConfig.displayHttpUrl}")
-    .apiKey("sona_live_...")
+    code: `QuickClient client = QuickClient.builder("${appConfig.displayHttpUrl}")
+    .apiKey("quickdb_live_...")
     .build();
 QueryResult result = client.query("shop", "SELECT * FROM students", List.of());
 System.out.println(result.getRows());`,
@@ -462,14 +462,14 @@ System.out.println(result.getRows());`,
   csharp: {
     label: "C# / .NET",
     install: "dotnet add reference sdk/csharp",
-    code: `using var client = new SonaClient("${appConfig.displayHttpUrl}", apiKey: "sona_live_...");
+    code: `using var client = new QuickClient("${appConfig.displayHttpUrl}", apiKey: "quickdb_live_...");
 var result = await client.QueryAsync("shop", "SELECT * FROM students");
 Console.WriteLine(result.RowsAffected);`,
   },
   php: {
     label: "PHP",
-    install: "require 'sdk/php/src/SonaClient.php';",
-    code: `$client = new SonaClient("${appConfig.displayHttpUrl}", "sona_live_...");
+    install: "require 'sdk/php/src/QuickClient.php';",
+    code: `$client = new QuickClient("${appConfig.displayHttpUrl}", "quickdb_live_...");
 $result = $client->query("shop", "SELECT * FROM students", []);
 print_r($result['rows']);`,
   },

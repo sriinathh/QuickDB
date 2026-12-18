@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackageId>QuickDB.Client</PackageId>
+    <Version>0.8.0</Version>
+    <Description>Official C# (.NET) SDK for QuickDB</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="tests/**;examples/**" />
+  </ItemGroup>
+</Project>

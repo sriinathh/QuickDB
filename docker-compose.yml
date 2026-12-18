@@ -1,39 +1,39 @@
 services:
-  sona-server:
+  quickdb-server:
     build:
       context: .
       target: server
-    container_name: sona-db-server
+    container_name: quickdb-server
     ports:
       - "7070:7070"
       - "7071:7071"
     environment:
-      SONA_HOST: "0.0.0.0"
-      SONA_PORT: "7070"
-      SONA_WIRE_PORT: "${SONA_WIRE_PORT:-7071}"
-      SONA_DATA_DIR: "/var/lib/sonadb"
-      SONA_AUTH_ENABLED: "${SONA_AUTH_ENABLED:-false}"
-      SONA_AUTH_SECRET: "${SONA_AUTH_SECRET:-}"
-      SONA_ADMIN_USER: "${SONA_ADMIN_USER:-}"
-      SONA_ADMIN_PASSWORD: "${SONA_ADMIN_PASSWORD:-}"
-      SONA_ENCRYPTION_AT_REST: "${SONA_ENCRYPTION_AT_REST:-false}"
-      SONA_ENCRYPTION_KEY: "${SONA_ENCRYPTION_KEY:-}"
-      SONA_NODE_ROLE: "${SONA_NODE_ROLE:-standalone}"
-      SONA_PRIMARY_URL: "${SONA_PRIMARY_URL:-}"
+      QUICKDB_HOST: "0.0.0.0"
+      QUICKDB_PORT: "7070"
+      QUICKDB_WIRE_PORT: "${QUICKDB_WIRE_PORT:-7071}"
+      QUICKDB_DATA_DIR: "/var/lib/quickdb"
+      QUICKDB_AUTH_ENABLED: "${QUICKDB_AUTH_ENABLED:-false}"
+      QUICKDB_AUTH_SECRET: "${QUICKDB_AUTH_SECRET:-}"
+      QUICKDB_ADMIN_USER: "${QUICKDB_ADMIN_USER:-}"
+      QUICKDB_ADMIN_PASSWORD: "${QUICKDB_ADMIN_PASSWORD:-}"
+      QUICKDB_ENCRYPTION_AT_REST: "${QUICKDB_ENCRYPTION_AT_REST:-false}"
+      QUICKDB_ENCRYPTION_KEY: "${QUICKDB_ENCRYPTION_KEY:-}"
+      QUICKDB_NODE_ROLE: "${QUICKDB_NODE_ROLE:-standalone}"
+      QUICKDB_PRIMARY_URL: "${QUICKDB_PRIMARY_URL:-}"
     volumes:
-      - sona_data:/var/lib/sonadb
+      - quickdb_data:/var/lib/quickdb
     restart: unless-stopped
 
-  sona-studio:
+  quickdb-studio:
     build:
       context: .
       target: studio
-    container_name: sona-studio-ui
+    container_name: quickdb-studio-ui
     ports:
       - "5173:80"
     depends_on:
-      - sona-server
+      - quickdb-server
     restart: unless-stopped
 
 volumes:
-  sona_data:
+  quickdb_data:

@@ -1,13 +1,13 @@
-import { SonaClient } from "../src/index.ts";
+import { QuickClient } from "../src/index.ts";
 
 async function main() {
-  const client = new SonaClient({
+  const client = new QuickClient({
     baseUrl: "http://127.0.0.1:7070",
     timeoutMs: 10_000,
   });
 
   const health = await client.health();
-  console.log("Connected to SONA DB:", health.version, health.status);
+  console.log("Connected to QuickDB:", health.version, health.status);
 
   await client.createDatabase("example_node").catch(() => {});
   client.useDatabase("example_node");

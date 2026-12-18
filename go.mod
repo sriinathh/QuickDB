@@ -1,4 +1,4 @@
-module github.com/sonadb/sona-db
+module github.com/quickdb/quick-db
 
 go 1.26.5
 

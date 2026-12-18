@@ -1,13 +1,13 @@
-using SonaDB;
+using QuickDB;
 
-using var client = new SonaClient(new SonaClientConfig
+using var client = new QuickClient(new QuickClientConfig
 {
     BaseUrl = "http://127.0.0.1:7070",
     Database = "shop",
 });
 
 var health = await client.HealthAsync();
-Console.WriteLine($"SONA DB status: {health.Status} (LSN {health.LastLsn})");
+Console.WriteLine($"QuickDB status: {health.Status} (LSN {health.LastLsn})");
 
 await client.CreateDatabaseAsync("shop");
 await client.QueryAsync("CREATE TABLE IF NOT EXISTS users (id INT PRIMARY KEY, name TEXT NOT NULL);");

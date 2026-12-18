@@ -1,18 +1,18 @@
-# SONA DB Official Go SDK
+# QuickDB Official Go SDK
 
 ## Installation
 
 ```bash
-go get github.com/sonadb/sona-db/sdk/golang
+go get github.com/quickdb/quick-db/sdk/golang
 ```
 
 ## Quick Start
 
 ```go
-client := sonadb.NewClient(sonadb.Config{
+client := quickdb.NewClient(quickdb.Config{
     BaseURL:  "http://127.0.0.1:7070",
     Database: "app",
-    APIKey:   "sona_live_...",
+    APIKey:   "quickdb_live_...",
     Timeout:  10 * time.Second,
 })
 
@@ -25,4 +25,4 @@ res, err := client.Query(ctx, "SELECT id, name FROM users WHERE id = 1;")
 - KV CRUD (`Insert`, `Get`, `Update`, `Delete`, `Scan`)
 - SQL execution (`Query`)
 - ACID transactions (`BeginTransaction`, `txn.Query`, `txn.Commit`, `txn.Rollback`)
-- Structured `APIError` with HTTP status and SONA DB error code
+- Structured `APIError` with HTTP status and QuickDB error code

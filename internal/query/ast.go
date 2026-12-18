@@ -1,6 +1,6 @@
 package query
 
-import "github.com/sonadb/sona-db/internal/schema"
+import "github.com/quickdb/quick-db/internal/schema"
 
 // Statement is a marker interface implemented by all SQL AST statements.
 type Statement interface {

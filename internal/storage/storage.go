@@ -13,13 +13,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/buffer"
-	"github.com/sonadb/sona-db/internal/schema"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/buffer"
+	"github.com/quickdb/quick-db/internal/schema"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 const (
-	dataFileMagic   = "SONADB01"
+	dataFileMagic   = "QUICKDB1"
 	dataFileVersion = uint32(1)
 	// dataHeaderSize: 8B magic + 4B version + 4B reserved + 8B createLSN
 	dataHeaderSize = 24
@@ -152,7 +152,7 @@ func Open(dataDir string, syncOnWrite bool, pool *buffer.Pool) (*Manager, error)
 // OpenWithCipher initializes the storage Manager with an optional at-rest ValueCipher.
 func OpenWithCipher(dataDir string, syncOnWrite bool, pool *buffer.Pool, cipher ValueCipher) (*Manager, error) {
 	if strings.TrimSpace(dataDir) == "" {
-		return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, "data directory is required", sonaerr.ErrInvalidInput)
+		return nil, qdberr.Wrap(qdberr.CodeInvalidInput, "data directory is required", qdberr.ErrInvalidInput)
 	}
 	if pool == nil {
 		pool = buffer.NewPool(0)
@@ -160,7 +160,7 @@ func OpenWithCipher(dataDir string, syncOnWrite bool, pool *buffer.Pool, cipher 
 
 	dbRoot := filepath.Join(dataDir, "databases")
 	if err := os.MkdirAll(dbRoot, 0o755); err != nil {
-		return nil, sonaerr.Wrap(sonaerr.CodeInternal, "failed to create databases directory", err)
+		return nil, qdberr.Wrap(qdberr.CodeInternal, "failed to create databases directory", err)
 	}
 
 	m := &Manager{
@@ -186,7 +186,7 @@ func OpenWithCipher(dataDir string, syncOnWrite bool, pool *buffer.Pool, cipher 
 // ValidateIdentifier ensures database and table names are safe, portable filesystem identifiers.
 func ValidateIdentifier(name string) error {
 	if len(name) == 0 || len(name) > 64 {
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, "identifier must be 1 to 64 characters", sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, "identifier must be 1 to 64 characters", qdberr.ErrInvalidInput)
 	}
 	for i := 0; i < len(name); i++ {
 		c := name[i]
@@ -195,10 +195,10 @@ func ValidateIdentifier(name string) error {
 			(c >= '0' && c <= '9') ||
 			c == '_' || c == '-'
 		if !isValid {
-			return sonaerr.Wrap(
-				sonaerr.CodeInvalidInput,
+			return qdberr.Wrap(
+				qdberr.CodeInvalidInput,
 				fmt.Sprintf("identifier %q contains invalid character %q; allowed: [a-zA-Z0-9_-]", name, c),
-				sonaerr.ErrInvalidInput,
+				qdberr.ErrInvalidInput,
 			)
 		}
 	}
@@ -208,7 +208,7 @@ func ValidateIdentifier(name string) error {
 // ValidateKey checks that a record key is non-empty and within supported bounds.
 func ValidateKey(key string) error {
 	if len(key) == 0 || len(key) > 4096 {
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, "record key must be 1 to 4096 bytes", sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, "record key must be 1 to 4096 bytes", qdberr.ErrInvalidInput)
 	}
 	return nil
 }
@@ -219,13 +219,13 @@ func (m *Manager) loadCatalog() error {
 		return m.saveCatalog()
 	}
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to read catalog metadata", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to read catalog metadata", err)
 	}
 	if len(data) != catalogHeaderSize || string(data[0:4]) != catalogMagic {
-		return sonaerr.Wrap(sonaerr.CodeCorruptedData, "corrupted catalog metadata", sonaerr.ErrCorruptedData)
+		return qdberr.Wrap(qdberr.CodeCorruptedData, "corrupted catalog metadata", qdberr.ErrCorruptedData)
 	}
 	if ver := binary.LittleEndian.Uint32(data[4:8]); ver != catalogVersion {
-		return sonaerr.Wrap(sonaerr.CodeCorruptedData, fmt.Sprintf("unsupported catalog version %d", ver), sonaerr.ErrCorruptedData)
+		return qdberr.Wrap(qdberr.CodeCorruptedData, fmt.Sprintf("unsupported catalog version %d", ver), qdberr.ErrCorruptedData)
 	}
 	m.maxDDLLSN = binary.LittleEndian.Uint64(data[8:16])
 	return nil
@@ -240,27 +240,27 @@ func (m *Manager) saveCatalog() error {
 	tmpPath := m.catalogPath + ".tmp"
 	f, err := os.OpenFile(tmpPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to write catalog temp file", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to write catalog temp file", err)
 	}
 	if _, err := f.Write(buf[:]); err != nil {
 		_ = f.Close()
 		_ = os.Remove(tmpPath)
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to write catalog metadata", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to write catalog metadata", err)
 	}
 	if m.syncOnWrite {
 		if err := f.Sync(); err != nil {
 			_ = f.Close()
 			_ = os.Remove(tmpPath)
-			return sonaerr.Wrap(sonaerr.CodeInternal, "failed to sync catalog metadata", err)
+			return qdberr.Wrap(qdberr.CodeInternal, "failed to sync catalog metadata", err)
 		}
 	}
 	if err := f.Close(); err != nil {
 		_ = os.Remove(tmpPath)
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to close catalog temp file", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to close catalog temp file", err)
 	}
 	if err := os.Rename(tmpPath, m.catalogPath); err != nil {
 		_ = os.Remove(tmpPath)
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to replace catalog metadata", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to replace catalog metadata", err)
 	}
 	return nil
 }
@@ -268,7 +268,7 @@ func (m *Manager) saveCatalog() error {
 func (m *Manager) loadAllDatabases(dbRoot string) error {
 	entries, err := os.ReadDir(dbRoot)
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to read databases directory", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to read databases directory", err)
 	}
 
 	for _, entry := range entries {
@@ -295,7 +295,7 @@ func (m *Manager) loadAllDatabases(dbRoot string) error {
 
 		tblEntries, err := os.ReadDir(dbDir)
 		if err != nil {
-			return sonaerr.Wrap(sonaerr.CodeInternal, "failed to list table files", err)
+			return qdberr.Wrap(qdberr.CodeInternal, "failed to list table files", err)
 		}
 		for _, te := range tblEntries {
 			if te.IsDir() || !strings.HasSuffix(te.Name(), ".sdb") {
@@ -335,16 +335,16 @@ func writeDBMeta(path string, createdAt time.Time, syncFile bool) error {
 
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to create db.meta", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to create db.meta", err)
 	}
 	if _, err := f.Write(buf[:]); err != nil {
 		_ = f.Close()
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to write db.meta", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to write db.meta", err)
 	}
 	if syncFile {
 		if err := f.Sync(); err != nil {
 			_ = f.Close()
-			return sonaerr.Wrap(sonaerr.CodeInternal, "failed to sync db.meta", err)
+			return qdberr.Wrap(qdberr.CodeInternal, "failed to sync db.meta", err)
 		}
 	}
 	return f.Close()
@@ -360,10 +360,10 @@ func readDBMeta(path string) (time.Time, error) {
 		return now, nil
 	}
 	if err != nil {
-		return time.Time{}, sonaerr.Wrap(sonaerr.CodeInternal, "failed to read db.meta", err)
+		return time.Time{}, qdberr.Wrap(qdberr.CodeInternal, "failed to read db.meta", err)
 	}
 	if len(data) != dbMetaSize || string(data[0:4]) != dbMetaMagic {
-		return time.Time{}, sonaerr.Wrap(sonaerr.CodeCorruptedData, "corrupted db.meta", sonaerr.ErrCorruptedData)
+		return time.Time{}, qdberr.Wrap(qdberr.CodeCorruptedData, "corrupted db.meta", qdberr.ErrCorruptedData)
 	}
 	ns := int64(binary.LittleEndian.Uint64(data[8:16]))
 	return time.Unix(0, ns).UTC(), nil
@@ -372,32 +372,32 @@ func readDBMeta(path string) (time.Time, error) {
 func openAndIndexTable(name, path string, syncOnWrite bool) (*tableStore, error) {
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o644)
 	if err != nil {
-		return nil, sonaerr.Wrap(sonaerr.CodeInternal, "failed to open table data file", err)
+		return nil, qdberr.Wrap(qdberr.CodeInternal, "failed to open table data file", err)
 	}
 
 	info, err := f.Stat()
 	if err != nil {
 		_ = f.Close()
-		return nil, sonaerr.Wrap(sonaerr.CodeInternal, "failed to stat table data file", err)
+		return nil, qdberr.Wrap(qdberr.CodeInternal, "failed to stat table data file", err)
 	}
 
 	if info.Size() < dataHeaderSize {
 		_ = f.Close()
-		return nil, sonaerr.Wrap(sonaerr.CodeCorruptedData, fmt.Sprintf("table file %s has truncated header", path), sonaerr.ErrCorruptedData)
+		return nil, qdberr.Wrap(qdberr.CodeCorruptedData, fmt.Sprintf("table file %s has truncated header", path), qdberr.ErrCorruptedData)
 	}
 
 	var hdr [dataHeaderSize]byte
 	if _, err := io.ReadFull(f, hdr[:]); err != nil {
 		_ = f.Close()
-		return nil, sonaerr.Wrap(sonaerr.CodeCorruptedData, "failed to read table header", sonaerr.ErrCorruptedData)
+		return nil, qdberr.Wrap(qdberr.CodeCorruptedData, "failed to read table header", qdberr.ErrCorruptedData)
 	}
 	if string(hdr[0:8]) != dataFileMagic {
 		_ = f.Close()
-		return nil, sonaerr.Wrap(sonaerr.CodeCorruptedData, fmt.Sprintf("invalid magic header in %s", path), sonaerr.ErrCorruptedData)
+		return nil, qdberr.Wrap(qdberr.CodeCorruptedData, fmt.Sprintf("invalid magic header in %s", path), qdberr.ErrCorruptedData)
 	}
 	if ver := binary.LittleEndian.Uint32(hdr[8:12]); ver != dataFileVersion {
 		_ = f.Close()
-		return nil, sonaerr.Wrap(sonaerr.CodeCorruptedData, fmt.Sprintf("unsupported table file version %d", ver), sonaerr.ErrCorruptedData)
+		return nil, qdberr.Wrap(qdberr.CodeCorruptedData, fmt.Sprintf("unsupported table file version %d", ver), qdberr.ErrCorruptedData)
 	}
 	createLSN := binary.LittleEndian.Uint64(hdr[16:24])
 
@@ -421,7 +421,7 @@ func openAndIndexTable(name, path string, syncOnWrite bool) (*tableStore, error)
 		if torn {
 			if err := f.Truncate(offset); err != nil {
 				_ = f.Close()
-				return nil, sonaerr.Wrap(sonaerr.CodeInternal, "failed to truncate torn table record", err)
+				return nil, qdberr.Wrap(qdberr.CodeInternal, "failed to truncate torn table record", err)
 			}
 			if syncOnWrite {
 				_ = f.Sync()
@@ -448,7 +448,7 @@ func openAndIndexTable(name, path string, syncOnWrite bool) (*tableStore, error)
 			delete(tbl.index, rec.Key)
 		default:
 			_ = f.Close()
-			return nil, sonaerr.Wrap(sonaerr.CodeCorruptedData, fmt.Sprintf("unknown record flag %d in %s", flags, path), sonaerr.ErrCorruptedData)
+			return nil, qdberr.Wrap(qdberr.CodeCorruptedData, fmt.Sprintf("unknown record flag %d in %s", flags, path), qdberr.ErrCorruptedData)
 		}
 
 		offset += int64(frameSize)
@@ -493,7 +493,7 @@ func (m *Manager) RecordDDLLSN(lsn uint64) error {
 	defer m.mu.Unlock()
 
 	if m.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "storage manager is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "storage manager is closed", qdberr.ErrEngineClosed)
 	}
 	if lsn > m.maxDDLLSN {
 		m.maxDDLLSN = lsn
@@ -544,7 +544,7 @@ func (m *Manager) HasKey(dbName, tableName, key string) (bool, error) {
 	defer m.mu.RUnlock()
 
 	if m.closed {
-		return false, sonaerr.Wrap(sonaerr.CodeEngineClosed, "storage manager is closed", sonaerr.ErrEngineClosed)
+		return false, qdberr.Wrap(qdberr.CodeEngineClosed, "storage manager is closed", qdberr.ErrEngineClosed)
 	}
 	tbl, err := m.getTableLocked(dbName, tableName)
 	if err != nil {
@@ -564,15 +564,15 @@ func (m *Manager) CreateDatabase(name string, lsn uint64) error {
 	defer m.mu.Unlock()
 
 	if m.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "storage manager is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "storage manager is closed", qdberr.ErrEngineClosed)
 	}
 	if _, exists := m.databases[name]; exists {
-		return sonaerr.Wrap(sonaerr.CodeAlreadyExists, fmt.Sprintf("database %q already exists", name), sonaerr.ErrDatabaseExists)
+		return qdberr.Wrap(qdberr.CodeAlreadyExists, fmt.Sprintf("database %q already exists", name), qdberr.ErrDatabaseExists)
 	}
 
 	dbDir := filepath.Join(m.dataDir, "databases", name)
 	if err := os.MkdirAll(dbDir, 0o755); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to create database directory", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to create database directory", err)
 	}
 
 	now := time.Now().UTC()
@@ -606,11 +606,11 @@ func (m *Manager) DropDatabase(name string, lsn uint64) error {
 	defer m.mu.Unlock()
 
 	if m.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "storage manager is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "storage manager is closed", qdberr.ErrEngineClosed)
 	}
 	db, exists := m.databases[name]
 	if !exists {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("database %q not found", name), sonaerr.ErrDatabaseNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("database %q not found", name), qdberr.ErrDatabaseNotFound)
 	}
 
 	for _, tbl := range db.tables {
@@ -620,7 +620,7 @@ func (m *Manager) DropDatabase(name string, lsn uint64) error {
 	}
 
 	if err := os.RemoveAll(db.dir); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to remove database directory", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to remove database directory", err)
 	}
 
 	delete(m.databases, name)
@@ -641,7 +641,7 @@ func (m *Manager) ListDatabases() ([]DatabaseInfo, error) {
 	defer m.mu.RUnlock()
 
 	if m.closed {
-		return nil, sonaerr.Wrap(sonaerr.CodeEngineClosed, "storage manager is closed", sonaerr.ErrEngineClosed)
+		return nil, qdberr.Wrap(qdberr.CodeEngineClosed, "storage manager is closed", qdberr.ErrEngineClosed)
 	}
 
 	out := make([]DatabaseInfo, 0, len(m.databases))
@@ -674,14 +674,14 @@ func (m *Manager) CreateTableWithSchema(dbName, tableName string, ts *schema.Tab
 	defer m.mu.Unlock()
 
 	if m.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "storage manager is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "storage manager is closed", qdberr.ErrEngineClosed)
 	}
 	db, ok := m.databases[dbName]
 	if !ok {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("database %q not found", dbName), sonaerr.ErrDatabaseNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("database %q not found", dbName), qdberr.ErrDatabaseNotFound)
 	}
 	if _, exists := db.tables[tableName]; exists {
-		return sonaerr.Wrap(sonaerr.CodeAlreadyExists, fmt.Sprintf("table %q.%q already exists", dbName, tableName), sonaerr.ErrTableExists)
+		return qdberr.Wrap(qdberr.CodeAlreadyExists, fmt.Sprintf("table %q.%q already exists", dbName, tableName), qdberr.ErrTableExists)
 	}
 
 	var storedSchema *schema.TableSchema
@@ -705,7 +705,7 @@ func (m *Manager) CreateTableWithSchema(dbName, tableName string, ts *schema.Tab
 		if storedSchema != nil {
 			_ = os.Remove(filepath.Join(db.dir, tableName+".schema.json"))
 		}
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to create table file", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to create table file", err)
 	}
 
 	if err := writeDataHeader(f, lsn, m.syncOnWrite); err != nil {
@@ -753,22 +753,22 @@ func (m *Manager) DropTable(dbName, tableName string, lsn uint64) error {
 	defer m.mu.Unlock()
 
 	if m.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "storage manager is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "storage manager is closed", qdberr.ErrEngineClosed)
 	}
 	db, ok := m.databases[dbName]
 	if !ok {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("database %q not found", dbName), sonaerr.ErrDatabaseNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("database %q not found", dbName), qdberr.ErrDatabaseNotFound)
 	}
 	tbl, ok := db.tables[tableName]
 	if !ok {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, tableName), sonaerr.ErrTableNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, tableName), qdberr.ErrTableNotFound)
 	}
 
 	if tbl.file != nil {
 		_ = tbl.file.Close()
 	}
 	if err := os.Remove(tbl.path); err != nil && !os.IsNotExist(err) {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to remove table file", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to remove table file", err)
 	}
 	_ = os.Remove(filepath.Join(db.dir, tableName+".schema.json"))
 
@@ -787,32 +787,32 @@ func (m *Manager) DropTable(dbName, tableName string, lsn uint64) error {
 func writeTableSchema(path string, ts schema.TableSchema, syncFile bool) error {
 	data, err := json.MarshalIndent(ts, "", "  ")
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to marshal table schema", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to marshal table schema", err)
 	}
 	tmp := path + ".tmp"
 	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to create schema temp file", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to create schema temp file", err)
 	}
 	if _, err := f.Write(data); err != nil {
 		_ = f.Close()
 		_ = os.Remove(tmp)
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to write table schema", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to write table schema", err)
 	}
 	if syncFile {
 		if err := f.Sync(); err != nil {
 			_ = f.Close()
 			_ = os.Remove(tmp)
-			return sonaerr.Wrap(sonaerr.CodeInternal, "failed to sync table schema", err)
+			return qdberr.Wrap(qdberr.CodeInternal, "failed to sync table schema", err)
 		}
 	}
 	if err := f.Close(); err != nil {
 		_ = os.Remove(tmp)
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to close schema temp file", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to close schema temp file", err)
 	}
 	if err := os.Rename(tmp, path); err != nil {
 		_ = os.Remove(tmp)
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to swap table schema file", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to swap table schema file", err)
 	}
 	return nil
 }
@@ -823,11 +823,11 @@ func readTableSchema(path string) (*schema.TableSchema, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, sonaerr.Wrap(sonaerr.CodeInternal, "failed to read table schema", err)
+		return nil, qdberr.Wrap(qdberr.CodeInternal, "failed to read table schema", err)
 	}
 	var ts schema.TableSchema
 	if err := json.Unmarshal(data, &ts); err != nil {
-		return nil, sonaerr.Wrap(sonaerr.CodeCorruptedData, "corrupted table schema file", err)
+		return nil, qdberr.Wrap(qdberr.CodeCorruptedData, "corrupted table schema file", err)
 	}
 	if err := ts.Validate(); err != nil {
 		return nil, err
@@ -845,11 +845,11 @@ func (m *Manager) ListTables(dbName string) ([]TableInfo, error) {
 	defer m.mu.RUnlock()
 
 	if m.closed {
-		return nil, sonaerr.Wrap(sonaerr.CodeEngineClosed, "storage manager is closed", sonaerr.ErrEngineClosed)
+		return nil, qdberr.Wrap(qdberr.CodeEngineClosed, "storage manager is closed", qdberr.ErrEngineClosed)
 	}
 	db, ok := m.databases[dbName]
 	if !ok {
-		return nil, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("database %q not found", dbName), sonaerr.ErrDatabaseNotFound)
+		return nil, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("database %q not found", dbName), qdberr.ErrDatabaseNotFound)
 	}
 
 	out := make([]TableInfo, 0, len(db.tables))
@@ -882,7 +882,7 @@ func (m *Manager) PutRecord(dbName, tableName, key string, value []byte, lsn uin
 	defer m.mu.Unlock()
 
 	if m.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "storage manager is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "storage manager is closed", qdberr.ErrEngineClosed)
 	}
 	tbl, err := m.getTableLocked(dbName, tableName)
 	if err != nil {
@@ -907,11 +907,11 @@ func (m *Manager) PutRecord(dbName, tableName, key string, value []byte, lsn uin
 	frame := encodeRecordFrame(flags, lsn, updatedAt.UTC().UnixNano(), key, diskVal)
 	offset := tbl.endOffset
 	if _, err := tbl.file.WriteAt(frame, offset); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to write record frame", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to write record frame", err)
 	}
 	if m.syncOnWrite {
 		if err := tbl.file.Sync(); err != nil {
-			return sonaerr.Wrap(sonaerr.CodeInternal, "failed to sync table data file", err)
+			return qdberr.Wrap(qdberr.CodeInternal, "failed to sync table data file", err)
 		}
 	}
 
@@ -949,14 +949,14 @@ func (m *Manager) DeleteRecord(dbName, tableName, key string, lsn uint64, delete
 	defer m.mu.Unlock()
 
 	if m.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "storage manager is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "storage manager is closed", qdberr.ErrEngineClosed)
 	}
 	tbl, err := m.getTableLocked(dbName, tableName)
 	if err != nil {
 		return err
 	}
 	if _, exists := tbl.index[key]; !exists {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("key %q not found in %s.%s", key, dbName, tableName), sonaerr.ErrKeyNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("key %q not found in %s.%s", key, dbName, tableName), qdberr.ErrKeyNotFound)
 	}
 
 	if deletedAt.IsZero() {
@@ -966,11 +966,11 @@ func (m *Manager) DeleteRecord(dbName, tableName, key string, lsn uint64, delete
 	frame := encodeRecordFrame(flagTombstone, lsn, deletedAt.UTC().UnixNano(), key, nil)
 	offset := tbl.endOffset
 	if _, err := tbl.file.WriteAt(frame, offset); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to write tombstone frame", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to write tombstone frame", err)
 	}
 	if m.syncOnWrite {
 		if err := tbl.file.Sync(); err != nil {
-			return sonaerr.Wrap(sonaerr.CodeInternal, "failed to sync tombstone frame", err)
+			return qdberr.Wrap(qdberr.CodeInternal, "failed to sync tombstone frame", err)
 		}
 	}
 
@@ -1002,7 +1002,7 @@ func (m *Manager) GetRecord(dbName, tableName, key string) (Record, error) {
 	defer m.mu.RUnlock()
 
 	if m.closed {
-		return Record{}, sonaerr.Wrap(sonaerr.CodeEngineClosed, "storage manager is closed", sonaerr.ErrEngineClosed)
+		return Record{}, qdberr.Wrap(qdberr.CodeEngineClosed, "storage manager is closed", qdberr.ErrEngineClosed)
 	}
 	tbl, err := m.getTableLocked(dbName, tableName)
 	if err != nil {
@@ -1011,7 +1011,7 @@ func (m *Manager) GetRecord(dbName, tableName, key string) (Record, error) {
 
 	meta, exists := tbl.index[key]
 	if !exists {
-		return Record{}, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("key %q not found in %s.%s", key, dbName, tableName), sonaerr.ErrKeyNotFound)
+		return Record{}, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("key %q not found in %s.%s", key, dbName, tableName), qdberr.ErrKeyNotFound)
 	}
 
 	cacheKey := buffer.MakeKey(dbName, tableName, key)
@@ -1046,7 +1046,7 @@ func (m *Manager) ScanRecords(dbName, tableName string) ([]Record, error) {
 	defer m.mu.RUnlock()
 
 	if m.closed {
-		return nil, sonaerr.Wrap(sonaerr.CodeEngineClosed, "storage manager is closed", sonaerr.ErrEngineClosed)
+		return nil, qdberr.Wrap(qdberr.CodeEngineClosed, "storage manager is closed", qdberr.ErrEngineClosed)
 	}
 	tbl, err := m.getTableLocked(dbName, tableName)
 	if err != nil {
@@ -1095,7 +1095,7 @@ func (m *Manager) Compact(dbName, tableName string) error {
 	defer m.mu.Unlock()
 
 	if m.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "storage manager is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "storage manager is closed", qdberr.ErrEngineClosed)
 	}
 	tbl, err := m.getTableLocked(dbName, tableName)
 	if err != nil {
@@ -1105,7 +1105,7 @@ func (m *Manager) Compact(dbName, tableName string) error {
 	tmpPath := tbl.path + ".compact.tmp"
 	tmpFile, err := os.OpenFile(tmpPath, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o644)
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to create compaction temp file", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to create compaction temp file", err)
 	}
 
 	if err := writeDataHeader(tmpFile, tbl.createLSN, false); err != nil {
@@ -1146,7 +1146,7 @@ func (m *Manager) Compact(dbName, tableName string) error {
 		if _, err := tmpFile.WriteAt(frame, offset); err != nil {
 			_ = tmpFile.Close()
 			_ = os.Remove(tmpPath)
-			return sonaerr.Wrap(sonaerr.CodeInternal, "failed to write compacted record", err)
+			return qdberr.Wrap(qdberr.CodeInternal, "failed to write compacted record", err)
 		}
 		newIndex[k] = recordIndex{
 			offset:    offset,
@@ -1160,17 +1160,17 @@ func (m *Manager) Compact(dbName, tableName string) error {
 	if err := tmpFile.Sync(); err != nil {
 		_ = tmpFile.Close()
 		_ = os.Remove(tmpPath)
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to sync compacted file", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to sync compacted file", err)
 	}
 	if err := tmpFile.Close(); err != nil {
 		_ = os.Remove(tmpPath)
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to close compacted file", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to close compacted file", err)
 	}
 
 	// Close original file handle before renaming on Windows.
 	if err := tbl.file.Close(); err != nil {
 		_ = os.Remove(tmpPath)
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to close table file prior to compaction swap", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to close table file prior to compaction swap", err)
 	}
 	if err := os.Rename(tmpPath, tbl.path); err != nil {
 		_ = os.Remove(tmpPath)
@@ -1179,12 +1179,12 @@ func (m *Manager) Compact(dbName, tableName string) error {
 		if openErr == nil {
 			tbl.file = reopened
 		}
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to swap compacted table file", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to swap compacted table file", err)
 	}
 
 	reopened, err := os.OpenFile(tbl.path, os.O_RDWR, 0o644)
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to reopen compacted table file", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to reopen compacted table file", err)
 	}
 	tbl.file = reopened
 	tbl.index = newIndex
@@ -1198,7 +1198,7 @@ func (m *Manager) VerifyIntegrity() (IntegrityReport, error) {
 	defer m.mu.RUnlock()
 
 	if m.closed {
-		return IntegrityReport{}, sonaerr.Wrap(sonaerr.CodeEngineClosed, "storage manager is closed", sonaerr.ErrEngineClosed)
+		return IntegrityReport{}, qdberr.Wrap(qdberr.CodeEngineClosed, "storage manager is closed", qdberr.ErrEngineClosed)
 	}
 
 	report := IntegrityReport{Valid: true}
@@ -1242,11 +1242,11 @@ func (m *Manager) StorageUsage() (StorageUsageReport, error) {
 	defer m.mu.RUnlock()
 
 	if m.closed {
-		return StorageUsageReport{}, sonaerr.Wrap(sonaerr.CodeEngineClosed, "storage manager is closed", sonaerr.ErrEngineClosed)
+		return StorageUsageReport{}, qdberr.Wrap(qdberr.CodeEngineClosed, "storage manager is closed", qdberr.ErrEngineClosed)
 	}
 
 	report := StorageUsageReport{}
-	if info, err := os.Stat(filepath.Join(m.dataDir, "wal", "sona.wal")); err == nil {
+	if info, err := os.Stat(filepath.Join(m.dataDir, "wal", "quickdb.wal")); err == nil {
 		report.WALBytes = info.Size()
 		report.TotalBytes += info.Size()
 	}
@@ -1327,14 +1327,14 @@ func (m *Manager) SyncAll() error {
 	defer m.mu.Unlock()
 
 	if m.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "storage manager is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "storage manager is closed", qdberr.ErrEngineClosed)
 	}
 
 	for _, db := range m.databases {
 		for _, tbl := range db.tables {
 			if tbl.file != nil {
 				if err := tbl.file.Sync(); err != nil {
-					return sonaerr.Wrap(sonaerr.CodeInternal, fmt.Sprintf("failed to sync table %s.%s", db.name, tbl.name), err)
+					return qdberr.Wrap(qdberr.CodeInternal, fmt.Sprintf("failed to sync table %s.%s", db.name, tbl.name), err)
 				}
 			}
 		}
@@ -1367,7 +1367,7 @@ func (m *Manager) Close() error {
 		}
 	}
 	if firstErr != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed closing table files", firstErr)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed closing table files", firstErr)
 	}
 	return nil
 }
@@ -1375,11 +1375,11 @@ func (m *Manager) Close() error {
 func (m *Manager) getTableLocked(dbName, tableName string) (*tableStore, error) {
 	db, ok := m.databases[dbName]
 	if !ok {
-		return nil, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("database %q not found", dbName), sonaerr.ErrDatabaseNotFound)
+		return nil, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("database %q not found", dbName), qdberr.ErrDatabaseNotFound)
 	}
 	tbl, ok := db.tables[tableName]
 	if !ok {
-		return nil, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, tableName), sonaerr.ErrTableNotFound)
+		return nil, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, tableName), qdberr.ErrTableNotFound)
 	}
 	return tbl, nil
 }
@@ -1392,11 +1392,11 @@ func writeDataHeader(f *os.File, createLSN uint64, syncFile bool) error {
 	binary.LittleEndian.PutUint64(hdr[16:24], createLSN)
 
 	if _, err := f.WriteAt(hdr[:], 0); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to write table header", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to write table header", err)
 	}
 	if syncFile {
 		if err := f.Sync(); err != nil {
-			return sonaerr.Wrap(sonaerr.CodeInternal, "failed to sync table header", err)
+			return qdberr.Wrap(qdberr.CodeInternal, "failed to sync table header", err)
 		}
 	}
 	return nil
@@ -1424,14 +1424,14 @@ func encodeRecordFrame(flags uint8, lsn uint64, timestamp int64, key string, val
 func readRecordAt(f *os.File, offset int64, size uint32, cipher ValueCipher) (*Record, error) {
 	buf := make([]byte, size)
 	if _, err := f.ReadAt(buf, offset); err != nil {
-		return nil, sonaerr.Wrap(sonaerr.CodeCorruptedData, fmt.Sprintf("failed to read record at offset %d", offset), sonaerr.ErrCorruptedData)
+		return nil, qdberr.Wrap(qdberr.CodeCorruptedData, fmt.Sprintf("failed to read record at offset %d", offset), qdberr.ErrCorruptedData)
 	}
 	if len(buf) < recordHeaderSize {
-		return nil, sonaerr.Wrap(sonaerr.CodeCorruptedData, "truncated record buffer", sonaerr.ErrCorruptedData)
+		return nil, qdberr.Wrap(qdberr.CodeCorruptedData, "truncated record buffer", qdberr.ErrCorruptedData)
 	}
 	expectedCRC := binary.LittleEndian.Uint32(buf[0:4])
 	if crc32.ChecksumIEEE(buf[4:]) != expectedCRC {
-		return nil, sonaerr.Wrap(sonaerr.CodeCorruptedData, fmt.Sprintf("record checksum mismatch at offset %d", offset), sonaerr.ErrCorruptedData)
+		return nil, qdberr.Wrap(qdberr.CodeCorruptedData, fmt.Sprintf("record checksum mismatch at offset %d", offset), qdberr.ErrCorruptedData)
 	}
 
 	flags := buf[4]
@@ -1440,7 +1440,7 @@ func readRecordAt(f *os.File, offset int64, size uint32, cipher ValueCipher) (*R
 	keyLen := int(binary.LittleEndian.Uint32(buf[21:25]))
 	valLen := int(binary.LittleEndian.Uint32(buf[25:29]))
 	if recordHeaderSize+keyLen+valLen != len(buf) {
-		return nil, sonaerr.Wrap(sonaerr.CodeCorruptedData, "record length mismatch", sonaerr.ErrCorruptedData)
+		return nil, qdberr.Wrap(qdberr.CodeCorruptedData, "record length mismatch", qdberr.ErrCorruptedData)
 	}
 
 	key := string(buf[recordHeaderSize : recordHeaderSize+keyLen])
@@ -1448,7 +1448,7 @@ func readRecordAt(f *os.File, offset int64, size uint32, cipher ValueCipher) (*R
 	copy(val, buf[recordHeaderSize+keyLen:])
 	if (flags & flagEncryptedBit) != 0 {
 		if cipher == nil {
-			return nil, sonaerr.Wrap(sonaerr.CodeCorruptedData, "encrypted record encountered without master key", sonaerr.ErrCorruptedData)
+			return nil, qdberr.Wrap(qdberr.CodeCorruptedData, "encrypted record encountered without master key", qdberr.ErrCorruptedData)
 		}
 		plain, err := cipher.Decrypt(val)
 		if err != nil {
@@ -1474,7 +1474,7 @@ func readRecordFrame(f *os.File, offset int64) (*Record, uint8, uint32, bool, er
 		return nil, 0, 0, true, nil
 	}
 	if err != nil {
-		return nil, 0, 0, false, sonaerr.Wrap(sonaerr.CodeInternal, "failed to read record header", err)
+		return nil, 0, 0, false, qdberr.Wrap(qdberr.CodeInternal, "failed to read record header", err)
 	}
 
 	expectedCRC := binary.LittleEndian.Uint32(hdr[0:4])
@@ -1488,7 +1488,7 @@ func readRecordFrame(f *os.File, offset int64) (*Record, uint8, uint32, bool, er
 	payload := make([]byte, payloadLen)
 	pn, err := f.ReadAt(payload, offset+recordHeaderSize)
 	if err != nil && err != io.EOF {
-		return nil, 0, 0, false, sonaerr.Wrap(sonaerr.CodeInternal, "failed to read record payload", err)
+		return nil, 0, 0, false, qdberr.Wrap(qdberr.CodeInternal, "failed to read record payload", err)
 	}
 	if pn < payloadLen {
 		return nil, 0, 0, true, nil
@@ -1498,10 +1498,10 @@ func readRecordFrame(f *os.File, offset int64) (*Record, uint8, uint32, bool, er
 	_, _ = h.Write(hdr[4:])
 	_, _ = h.Write(payload)
 	if h.Sum32() != expectedCRC {
-		return nil, 0, 0, false, sonaerr.Wrap(
-			sonaerr.CodeCorruptedData,
+		return nil, 0, 0, false, qdberr.Wrap(
+			qdberr.CodeCorruptedData,
 			fmt.Sprintf("record checksum mismatch at offset %d", offset),
-			sonaerr.ErrCorruptedData,
+			qdberr.ErrCorruptedData,
 		)
 	}
 

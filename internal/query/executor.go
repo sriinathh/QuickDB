@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/schema"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/schema"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 // RowEntry pairs a storage record key with a decoded SQL row.
@@ -160,11 +160,11 @@ func executeStmt(backend Backend, dbName string, stmt Statement) (Result, error)
 		}
 		ts, ok := backend.GetTableSchema(dbName, s.Table)
 		if !ok {
-			return Result{}, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, s.Table), sonaerr.ErrTableNotFound)
+			return Result{}, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, s.Table), qdberr.ErrTableNotFound)
 		}
 		colDef, ok := ts.Column(s.Column)
 		if !ok {
-			return Result{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("column %q not found on table %q", s.Column, s.Table), sonaerr.ErrInvalidInput)
+			return Result{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("column %q not found on table %q", s.Column, s.Table), qdberr.ErrInvalidInput)
 		}
 		if s.IfNotExists {
 			for _, idx := range mustListIndexes(backend, dbName, s.Table) {
@@ -189,11 +189,11 @@ func executeStmt(backend Backend, dbName string, stmt Statement) (Result, error)
 			return Result{}, err
 		}
 		if s.Table == "" {
-			return Result{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, "DROP INDEX requires ON <table>", sonaerr.ErrInvalidInput)
+			return Result{}, qdberr.Wrap(qdberr.CodeInvalidInput, "DROP INDEX requires ON <table>", qdberr.ErrInvalidInput)
 		}
 		err := backend.DropIndex(dbName, s.Table, s.Name)
 		if err != nil {
-			if s.IfExists && sonaerr.Is(err, sonaerr.ErrNotFound) {
+			if s.IfExists && qdberr.Is(err, qdberr.ErrNotFound) {
 				return Result{Message: fmt.Sprintf("index %q does not exist", s.Name)}, nil
 			}
 			return Result{}, err
@@ -250,7 +250,7 @@ func executeStmt(backend Backend, dbName string, stmt Statement) (Result, error)
 		return execExplain(backend, dbName, s.Inner)
 
 	default:
-		return Result{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, "unsupported SQL statement", sonaerr.ErrInvalidInput)
+		return Result{}, qdberr.Wrap(qdberr.CodeInvalidInput, "unsupported SQL statement", qdberr.ErrInvalidInput)
 	}
 }
 
@@ -260,7 +260,7 @@ func execInsert(backend Backend, dbName string, s InsertStmt) (Result, error) {
 	}
 	ts, ok := backend.GetTableSchema(dbName, s.Table)
 	if !ok {
-		return Result{}, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, s.Table), sonaerr.ErrTableNotFound)
+		return Result{}, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, s.Table), qdberr.ErrTableNotFound)
 	}
 
 	targetCols := make([]schema.ColumnDef, 0, len(ts.Columns))
@@ -270,7 +270,7 @@ func execInsert(backend Backend, dbName string, s InsertStmt) (Result, error) {
 		for _, name := range s.Columns {
 			colDef, exists := ts.Column(name)
 			if !exists {
-				return Result{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unknown column %q in table %q", name, s.Table), sonaerr.ErrInvalidInput)
+				return Result{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unknown column %q in table %q", name, s.Table), qdberr.ErrInvalidInput)
 			}
 			targetCols = append(targetCols, colDef)
 		}
@@ -279,7 +279,7 @@ func execInsert(backend Backend, dbName string, s InsertStmt) (Result, error) {
 	inserted := 0
 	for _, valueExprs := range s.Rows {
 		if len(valueExprs) != len(targetCols) {
-			return Result{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("column count (%d) does not match value count (%d)", len(targetCols), len(valueExprs)), sonaerr.ErrInvalidInput)
+			return Result{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("column count (%d) does not match value count (%d)", len(targetCols), len(valueExprs)), qdberr.ErrInvalidInput)
 		}
 
 		row := make(schema.Row, len(ts.Columns))
@@ -311,7 +311,7 @@ func execInsert(backend Backend, dbName string, s InsertStmt) (Result, error) {
 				row[colDef.Name] = val
 			}
 			if colDef.NotNull && val.IsNull() {
-				return Result{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("NOT NULL constraint failed for column %q", colDef.Name), sonaerr.ErrInvalidInput)
+				return Result{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("NOT NULL constraint failed for column %q", colDef.Name), qdberr.ErrInvalidInput)
 			}
 		}
 
@@ -319,7 +319,7 @@ func execInsert(backend Backend, dbName string, s InsertStmt) (Result, error) {
 		if ts.PrimaryKey != "" {
 			pkVal := row[ts.PrimaryKey]
 			if pkVal.IsNull() {
-				return Result{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("PRIMARY KEY column %q cannot be NULL", ts.PrimaryKey), sonaerr.ErrInvalidInput)
+				return Result{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("PRIMARY KEY column %q cannot be NULL", ts.PrimaryKey), qdberr.ErrInvalidInput)
 			}
 			recordKey = pkVal.String()
 		} else {
@@ -348,7 +348,7 @@ func execSelect(backend Backend, dbName string, s SelectStmt) (Result, error) {
 	}
 	ts, ok := backend.GetTableSchema(dbName, s.Table)
 	if !ok {
-		return Result{}, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, s.Table), sonaerr.ErrTableNotFound)
+		return Result{}, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, s.Table), qdberr.ErrTableNotFound)
 	}
 	if len(s.Joins) > 0 {
 		return execJoinedSelect(backend, dbName, ts, s)
@@ -437,7 +437,7 @@ func execGroupedSelect(ts schema.TableSchema, s SelectStmt, rows []RowEntry, pla
 		}
 		colDef, ok := ts.Column(lookup)
 		if !ok {
-			return Result{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unknown GROUP BY column %q", g), sonaerr.ErrInvalidInput)
+			return Result{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unknown GROUP BY column %q", g), qdberr.ErrInvalidInput)
 		}
 		groupCols[i] = colDef.Name
 	}
@@ -620,7 +620,7 @@ func evalAggregateExpr(expr Expr, groupRows []RowEntry, repRow schema.Row) (sche
 
 func computeAggregate(c CallExpr, groupRows []RowEntry) (schema.Value, error) {
 	if len(c.Args) != 1 {
-		return schema.Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("%s expects 1 argument", c.Name), sonaerr.ErrInvalidInput)
+		return schema.Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("%s expects 1 argument", c.Name), qdberr.ErrInvalidInput)
 	}
 
 	if c.Name == "COUNT" {
@@ -661,7 +661,7 @@ func computeAggregate(c CallExpr, groupRows []RowEntry) (schema.Value, error) {
 		var floatSum float64
 		for _, v := range values {
 			if !v.IsNumeric() {
-				return schema.Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, "SUM requires numeric column values", sonaerr.ErrInvalidInput)
+				return schema.Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, "SUM requires numeric column values", qdberr.ErrInvalidInput)
 			}
 			if v.Type == schema.TypeInt {
 				intSum += v.Int
@@ -681,7 +681,7 @@ func computeAggregate(c CallExpr, groupRows []RowEntry) (schema.Value, error) {
 		for _, v := range values {
 			f, ok := v.AsFloat()
 			if !ok {
-				return schema.Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, "AVG requires numeric column values", sonaerr.ErrInvalidInput)
+				return schema.Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, "AVG requires numeric column values", qdberr.ErrInvalidInput)
 			}
 			sum += f
 		}
@@ -706,7 +706,7 @@ func computeAggregate(c CallExpr, groupRows []RowEntry) (schema.Value, error) {
 		return best, nil
 	}
 
-	return schema.Value{}, sonaerr.ErrInvalidInput
+	return schema.Value{}, qdberr.ErrInvalidInput
 }
 
 func execUpdate(backend Backend, dbName string, s UpdateStmt) (Result, error) {
@@ -715,7 +715,7 @@ func execUpdate(backend Backend, dbName string, s UpdateStmt) (Result, error) {
 	}
 	ts, ok := backend.GetTableSchema(dbName, s.Table)
 	if !ok {
-		return Result{}, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, s.Table), sonaerr.ErrTableNotFound)
+		return Result{}, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, s.Table), qdberr.ErrTableNotFound)
 	}
 
 	// Validate assignment column names upfront.
@@ -723,10 +723,10 @@ func execUpdate(backend Backend, dbName string, s UpdateStmt) (Result, error) {
 	for i, a := range s.Assignments {
 		colDef, exists := ts.Column(a.Column)
 		if !exists {
-			return Result{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unknown column %q in table %q", a.Column, s.Table), sonaerr.ErrInvalidInput)
+			return Result{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unknown column %q in table %q", a.Column, s.Table), qdberr.ErrInvalidInput)
 		}
 		if colDef.PrimaryKey {
-			return Result{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("updating PRIMARY KEY column %q is not supported in Phase 2", colDef.Name), sonaerr.ErrInvalidInput)
+			return Result{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("updating PRIMARY KEY column %q is not supported in Phase 2", colDef.Name), qdberr.ErrInvalidInput)
 		}
 		resolvedCols[i] = colDef
 	}
@@ -763,7 +763,7 @@ func execUpdate(backend Backend, dbName string, s UpdateStmt) (Result, error) {
 				return Result{}, err
 			}
 			if colDef.NotNull && coerced.IsNull() {
-				return Result{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("NOT NULL constraint failed for column %q", colDef.Name), sonaerr.ErrInvalidInput)
+				return Result{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("NOT NULL constraint failed for column %q", colDef.Name), qdberr.ErrInvalidInput)
 			}
 			newRow[colDef.Name] = coerced
 		}
@@ -793,7 +793,7 @@ func execDelete(backend Backend, dbName string, s DeleteStmt) (Result, error) {
 	}
 	ts, ok := backend.GetTableSchema(dbName, s.Table)
 	if !ok {
-		return Result{}, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, s.Table), sonaerr.ErrTableNotFound)
+		return Result{}, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, s.Table), qdberr.ErrTableNotFound)
 	}
 
 	plan, entries, err := fetchCandidates(backend, dbName, s.Table, ts, s.Where)
@@ -851,7 +851,7 @@ func execExplain(backend Backend, dbName string, inner Statement) (Result, error
 
 	ts, ok := backend.GetTableSchema(dbName, tableName)
 	if !ok {
-		return Result{}, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, tableName), sonaerr.ErrTableNotFound)
+		return Result{}, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, tableName), qdberr.ErrTableNotFound)
 	}
 	plan := PlanScan(tableName, ts, where, func(col string) (schema.IndexDef, bool) {
 		return backend.FindIndexForColumn(dbName, tableName, col)
@@ -938,7 +938,7 @@ func expandSelectItems(ts schema.TableSchema, tableAlias string, items []SelectI
 	for _, item := range items {
 		if star, isStar := item.Expr.(StarExpr); isStar {
 			if star.Table != "" && !strings.EqualFold(star.Table, ts.Table) && (tableAlias == "" || !strings.EqualFold(star.Table, tableAlias)) {
-				return nil, nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unknown table or alias %q in SELECT *", star.Table), sonaerr.ErrInvalidInput)
+				return nil, nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unknown table or alias %q in SELECT *", star.Table), qdberr.ErrInvalidInput)
 			}
 			for _, col := range ts.Columns {
 				names = append(names, col.Name)
@@ -1038,7 +1038,7 @@ func applyOffsetLimit(rows [][]schema.Value, offset, limit *int) [][]schema.Valu
 
 func requireDB(dbName string) error {
 	if strings.TrimSpace(dbName) == "" {
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, "database name is required for this SQL statement", sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, "database name is required for this SQL statement", qdberr.ErrInvalidInput)
 	}
 	return nil
 }

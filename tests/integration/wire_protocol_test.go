@@ -5,11 +5,11 @@ import (
 	"net"
 	"testing"
 
-	"github.com/sonadb/sona-db/internal/engine"
-	"github.com/sonadb/sona-db/internal/server"
-	"github.com/sonadb/sona-db/internal/wire"
-	"github.com/sonadb/sona-db/pkg/config"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/engine"
+	"github.com/quickdb/quick-db/internal/server"
+	"github.com/quickdb/quick-db/internal/wire"
+	"github.com/quickdb/quick-db/pkg/config"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 func TestNativeBinaryWireProtocolEndToEnd(t *testing.T) {
@@ -49,7 +49,7 @@ func TestNativeBinaryWireProtocolEndToEnd(t *testing.T) {
 	}
 
 	// Unauthenticated query must be rejected when AuthEnabled=true.
-	if _, err := client.Query("SHOW DATABASES;"); sonaerr.CodeOf(err) != sonaerr.CodeUnauthorized {
+	if _, err := client.Query("SHOW DATABASES;"); qdberr.CodeOf(err) != qdberr.CodeUnauthorized {
 		t.Fatalf("expected unauthorized error before auth, got %v", err)
 	}
 
@@ -94,7 +94,7 @@ func TestNativeBinaryWireProtocolEndToEnd(t *testing.T) {
 	if err := client.KVDelete("kv", "node1"); err != nil {
 		t.Fatalf("wire kv delete: %v", err)
 	}
-	if _, err := client.KVGet("kv", "node1"); sonaerr.CodeOf(err) != sonaerr.CodeNotFound {
+	if _, err := client.KVGet("kv", "node1"); qdberr.CodeOf(err) != qdberr.CodeNotFound {
 		t.Fatalf("expected NOT_FOUND after delete, got %v", err)
 	}
 }

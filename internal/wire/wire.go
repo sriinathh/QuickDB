@@ -13,16 +13,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/auth"
-	"github.com/sonadb/sona-db/internal/engine"
-	"github.com/sonadb/sona-db/internal/query"
-	"github.com/sonadb/sona-db/internal/replication"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
-	"github.com/sonadb/sona-db/pkg/protocol"
+	"github.com/quickdb/quick-db/internal/auth"
+	"github.com/quickdb/quick-db/internal/engine"
+	"github.com/quickdb/quick-db/internal/query"
+	"github.com/quickdb/quick-db/internal/replication"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
+	"github.com/quickdb/quick-db/pkg/protocol"
 )
 
 const (
-	// Magic identifies SONA Wire Protocol v1 frames.
+	// Magic identifies QuickDB Wire Protocol v1 frames.
 	Magic           = "SWP1"
 	HeaderSize      = 10
 	MaxPayloadBytes = 16 << 20
@@ -53,7 +53,7 @@ const (
 	OpHealth       OpCode = 0x0A
 )
 
-// Frame is a single length-prefixed SONA Wire Protocol v1 packet.
+// Frame is a single length-prefixed QuickDB Wire Protocol v1 packet.
 type Frame struct {
 	Type    FrameType
 	Op      OpCode
@@ -107,7 +107,7 @@ func ReadFrame(r io.Reader) (Frame, error) {
 	}, nil
 }
 
-// Server serves SONA DB requests over the native SWP1 binary TCP protocol.
+// Server serves QuickDB requests over the native SWP1 binary TCP protocol.
 type Server struct {
 	eng          *engine.Engine
 	authMgr      *auth.Manager
@@ -139,14 +139,14 @@ func NewServer(eng *engine.Engine, authMgr *auth.Manager, repMgr *replication.Ma
 func (s *Server) Start(addr string) error {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, fmt.Sprintf("failed to listen wire protocol on %s", addr), err)
+		return qdberr.Wrap(qdberr.CodeInternal, fmt.Sprintf("failed to listen wire protocol on %s", addr), err)
 	}
 	s.mu.Lock()
 	s.listener = ln
 	s.closed = false
 	s.mu.Unlock()
 
-	s.logger.Info("sona-wire listening", "address", ln.Addr().String())
+	s.logger.Info("quickdb-wire listening", "address", ln.Addr().String())
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
@@ -249,7 +249,7 @@ func (s *Server) ServeConn(ctx context.Context, conn net.Conn) {
 			return
 		}
 		if frame.Type != FrameRequest {
-			_ = writeWireError(conn, frame.Op, sonaerr.Wrap(sonaerr.CodeInvalidInput, "expected request frame", sonaerr.ErrInvalidInput))
+			_ = writeWireError(conn, frame.Op, qdberr.Wrap(qdberr.CodeInvalidInput, "expected request frame", qdberr.ErrInvalidInput))
 			continue
 		}
 
@@ -278,7 +278,7 @@ func (s *Server) dispatch(sess *wireSession, frame Frame) ([]byte, error) {
 		}
 		return json.Marshal(protocol.HealthResponse{
 			Status:       "ok",
-			Engine:       "sona-core",
+			Engine:       "quickdb-core",
 			Version:      st.Version,
 			UptimeSec:    st.Uptime.Seconds(),
 			Databases:    st.Databases,
@@ -293,7 +293,7 @@ func (s *Server) dispatch(sess *wireSession, frame Frame) ([]byte, error) {
 		}
 		var req authRequest
 		if err := json.Unmarshal(frame.Payload, &req); err != nil {
-			return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, "invalid auth payload", sonaerr.ErrInvalidInput)
+			return nil, qdberr.Wrap(qdberr.CodeInvalidInput, "invalid auth payload", qdberr.ErrInvalidInput)
 		}
 		var principal auth.Principal
 		var err error
@@ -305,7 +305,7 @@ func (s *Server) dispatch(sess *wireSession, frame Frame) ([]byte, error) {
 		case req.Username != "":
 			principal, _, err = s.authMgr.AuthenticatePassword(req.Username, req.Password)
 		default:
-			err = sonaerr.Wrap(sonaerr.CodeUnauthorized, "credentials required", sonaerr.ErrUnauthorized)
+			err = qdberr.Wrap(qdberr.CodeUnauthorized, "credentials required", qdberr.ErrUnauthorized)
 		}
 		if err != nil {
 			return nil, err
@@ -321,7 +321,7 @@ func (s *Server) dispatch(sess *wireSession, frame Frame) ([]byte, error) {
 	case OpUseDB:
 		var req useDBRequest
 		if err := json.Unmarshal(frame.Payload, &req); err != nil {
-			return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, "invalid use_db payload", sonaerr.ErrInvalidInput)
+			return nil, qdberr.Wrap(qdberr.CodeInvalidInput, "invalid use_db payload", qdberr.ErrInvalidInput)
 		}
 		sess.database = strings.TrimSpace(req.Database)
 		return json.Marshal(map[string]string{"database": sess.database})
@@ -329,7 +329,7 @@ func (s *Server) dispatch(sess *wireSession, frame Frame) ([]byte, error) {
 	case OpQuery:
 		var req protocol.SQLQueryRequest
 		if err := json.Unmarshal(frame.Payload, &req); err != nil {
-			return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, "invalid query payload", sonaerr.ErrInvalidInput)
+			return nil, qdberr.Wrap(qdberr.CodeInvalidInput, "invalid query payload", qdberr.ErrInvalidInput)
 		}
 		dbName := firstNonEmpty(req.Database, sess.database)
 		stmt, err := query.Parse(req.SQL)
@@ -349,7 +349,7 @@ func (s *Server) dispatch(sess *wireSession, frame Frame) ([]byte, error) {
 	case OpPrepare:
 		var req protocol.PrepareSQLRequest
 		if err := json.Unmarshal(frame.Payload, &req); err != nil {
-			return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, "invalid prepare payload", sonaerr.ErrInvalidInput)
+			return nil, qdberr.Wrap(qdberr.CodeInvalidInput, "invalid prepare payload", qdberr.ErrInvalidInput)
 		}
 		dbName := firstNonEmpty(req.Database, sess.database)
 		stmt, err := query.Parse(req.SQL)
@@ -373,11 +373,11 @@ func (s *Server) dispatch(sess *wireSession, frame Frame) ([]byte, error) {
 	case OpExecPrepared:
 		var req execPreparedReq
 		if err := json.Unmarshal(frame.Payload, &req); err != nil {
-			return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, "invalid execute_prepared payload", sonaerr.ErrInvalidInput)
+			return nil, qdberr.Wrap(qdberr.CodeInvalidInput, "invalid execute_prepared payload", qdberr.ErrInvalidInput)
 		}
 		ps, ok := s.eng.GetPrepared(req.ID)
 		if !ok {
-			return nil, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("prepared statement %q not found", req.ID), sonaerr.ErrNotFound)
+			return nil, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("prepared statement %q not found", req.ID), qdberr.ErrNotFound)
 		}
 		action, targetDB := classifyStatement(ps.Stmt, ps.Database)
 		if err := s.authorize(sess, targetDB, action, ps.Stmt); err != nil {
@@ -392,7 +392,7 @@ func (s *Server) dispatch(sess *wireSession, frame Frame) ([]byte, error) {
 	case OpKVGet:
 		var req kvRequest
 		if err := json.Unmarshal(frame.Payload, &req); err != nil {
-			return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, "invalid kv_get payload", sonaerr.ErrInvalidInput)
+			return nil, qdberr.Wrap(qdberr.CodeInvalidInput, "invalid kv_get payload", qdberr.ErrInvalidInput)
 		}
 		dbName := firstNonEmpty(req.Database, sess.database)
 		if err := s.authorize(sess, dbName, auth.ActionRead, nil); err != nil {
@@ -414,7 +414,7 @@ func (s *Server) dispatch(sess *wireSession, frame Frame) ([]byte, error) {
 	case OpKVPut:
 		var req kvRequest
 		if err := json.Unmarshal(frame.Payload, &req); err != nil {
-			return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, "invalid kv_put payload", sonaerr.ErrInvalidInput)
+			return nil, qdberr.Wrap(qdberr.CodeInvalidInput, "invalid kv_put payload", qdberr.ErrInvalidInput)
 		}
 		dbName := firstNonEmpty(req.Database, sess.database)
 		if err := s.authorize(sess, dbName, auth.ActionWrite, nil); err != nil {
@@ -436,7 +436,7 @@ func (s *Server) dispatch(sess *wireSession, frame Frame) ([]byte, error) {
 	case OpKVDelete:
 		var req kvRequest
 		if err := json.Unmarshal(frame.Payload, &req); err != nil {
-			return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, "invalid kv_delete payload", sonaerr.ErrInvalidInput)
+			return nil, qdberr.Wrap(qdberr.CodeInvalidInput, "invalid kv_delete payload", qdberr.ErrInvalidInput)
 		}
 		dbName := firstNonEmpty(req.Database, sess.database)
 		if err := s.authorize(sess, dbName, auth.ActionWrite, nil); err != nil {
@@ -448,23 +448,23 @@ func (s *Server) dispatch(sess *wireSession, frame Frame) ([]byte, error) {
 		return json.Marshal(map[string]string{"status": "deleted", "key": req.Key})
 
 	default:
-		return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unsupported wire opcode 0x%02x", uint8(frame.Op)), sonaerr.ErrInvalidInput)
+		return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unsupported wire opcode 0x%02x", uint8(frame.Op)), qdberr.ErrInvalidInput)
 	}
 }
 
 func (s *Server) authorize(sess *wireSession, db string, action auth.Action, stmt query.Statement) error {
 	if s.repMgr != nil && s.repMgr.IsReadOnly() {
 		if action == auth.ActionWrite || action == auth.ActionDDL {
-			return sonaerr.Wrap(sonaerr.CodeReadOnly, "node is running as a read-only replica", sonaerr.ErrReadOnlyReplica)
+			return qdberr.Wrap(qdberr.CodeReadOnly, "node is running as a read-only replica", qdberr.ErrReadOnlyReplica)
 		}
 		switch stmt.(type) {
 		case query.CreateDatabaseStmt, query.DropDatabaseStmt:
-			return sonaerr.Wrap(sonaerr.CodeReadOnly, "node is running as a read-only replica", sonaerr.ErrReadOnlyReplica)
+			return qdberr.Wrap(qdberr.CodeReadOnly, "node is running as a read-only replica", qdberr.ErrReadOnlyReplica)
 		}
 	}
 	if sess.principal == nil {
 		if s.authRequired {
-			return sonaerr.Wrap(sonaerr.CodeUnauthorized, "authentication required", sonaerr.ErrUnauthorized)
+			return qdberr.Wrap(qdberr.CodeUnauthorized, "authentication required", qdberr.ErrUnauthorized)
 		}
 		return nil
 	}
@@ -491,7 +491,7 @@ func classifyStatement(stmt query.Statement, dbName string) (auth.Action, string
 }
 
 func writeWireError(w io.Writer, op OpCode, err error) error {
-	code := sonaerr.CodeOf(err)
+	code := qdberr.CodeOf(err)
 	msg := strings.TrimPrefix(err.Error(), string(code)+": ")
 	payload, _ := json.Marshal(protocol.ErrorResponse{
 		Error: protocol.ErrorDetail{
@@ -515,7 +515,7 @@ type Client struct {
 	conn net.Conn
 }
 
-// Dial connects to a SONA DB wire protocol endpoint with timeout.
+// Dial connects to a QuickDB wire protocol endpoint with timeout.
 func Dial(addr string, timeout time.Duration) (*Client, error) {
 	if timeout <= 0 {
 		timeout = 5 * time.Second
@@ -548,7 +548,7 @@ func (c *Client) call(op OpCode, reqBody any, dst any) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.conn == nil {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "wire connection is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "wire connection is closed", qdberr.ErrEngineClosed)
 	}
 
 	var payload []byte
@@ -569,7 +569,7 @@ func (c *Client) call(op OpCode, reqBody any, dst any) error {
 	if resp.Type == FrameError {
 		var errEnv protocol.ErrorResponse
 		if jsonErr := json.Unmarshal(resp.Payload, &errEnv); jsonErr == nil && errEnv.Error.Message != "" {
-			return sonaerr.Wrap(sonaerr.Code(errEnv.Error.Code), errEnv.Error.Message, errors.New(errEnv.Error.Message))
+			return qdberr.Wrap(qdberr.Code(errEnv.Error.Code), errEnv.Error.Message, errors.New(errEnv.Error.Message))
 		}
 		return errors.New(string(resp.Payload))
 	}

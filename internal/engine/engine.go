@@ -7,20 +7,20 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/buffer"
-	"github.com/sonadb/sona-db/internal/indexing"
-	"github.com/sonadb/sona-db/internal/recovery"
-	"github.com/sonadb/sona-db/internal/security"
-	"github.com/sonadb/sona-db/internal/storage"
-	"github.com/sonadb/sona-db/internal/transaction"
-	"github.com/sonadb/sona-db/internal/wal"
-	"github.com/sonadb/sona-db/pkg/config"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/buffer"
+	"github.com/quickdb/quick-db/internal/indexing"
+	"github.com/quickdb/quick-db/internal/recovery"
+	"github.com/quickdb/quick-db/internal/security"
+	"github.com/quickdb/quick-db/internal/storage"
+	"github.com/quickdb/quick-db/internal/transaction"
+	"github.com/quickdb/quick-db/internal/wal"
+	"github.com/quickdb/quick-db/pkg/config"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 const EngineVersion = "0.3.0-phase3"
 
-// EngineStats summarizes runtime metrics for the SONA DB core engine.
+// EngineStats summarizes runtime metrics for the QuickDB core engine.
 type EngineStats struct {
 	Version       string
 	Uptime        time.Duration
@@ -52,7 +52,7 @@ type Engine struct {
 	closed         bool
 }
 
-// Open initializes the SONA DB engine under cfg.DataDir, opens the WAL,
+// Open initializes the QuickDB engine under cfg.DataDir, opens the WAL,
 // loads persistent storage files, replays any unapplied WAL entries, and loads/rebuilds indexes.
 func Open(cfg config.Config) (*Engine, error) {
 	if err := cfg.Validate(); err != nil {
@@ -79,7 +79,7 @@ func Open(cfg config.Config) (*Engine, error) {
 		return nil, err
 	}
 
-	walPath := filepath.Join(cfg.DataDir, "wal", "sona.wal")
+	walPath := filepath.Join(cfg.DataDir, "wal", "quickdb.wal")
 	w, err := wal.Open(walPath, cfg.SyncOnWrite)
 	if err != nil {
 		_ = store.Close()
@@ -159,10 +159,10 @@ func (e *Engine) createDatabaseLocked(name string) error {
 		return err
 	}
 	if e.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	if e.store.DatabaseExists(name) {
-		return sonaerr.Wrap(sonaerr.CodeAlreadyExists, fmt.Sprintf("database %q already exists", name), sonaerr.ErrDatabaseExists)
+		return qdberr.Wrap(qdberr.CodeAlreadyExists, fmt.Sprintf("database %q already exists", name), qdberr.ErrDatabaseExists)
 	}
 
 	lsn, err := e.wal.Append(wal.Entry{
@@ -187,10 +187,10 @@ func (e *Engine) dropDatabaseLocked(name string) error {
 		return err
 	}
 	if e.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	if !e.store.DatabaseExists(name) {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("database %q not found", name), sonaerr.ErrDatabaseNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("database %q not found", name), qdberr.ErrDatabaseNotFound)
 	}
 
 	lsn, err := e.wal.Append(wal.Entry{
@@ -213,7 +213,7 @@ func (e *Engine) ListDatabases() ([]storage.DatabaseInfo, error) {
 	defer e.mu.RUnlock()
 
 	if e.closed {
-		return nil, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return nil, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	return e.store.ListDatabases()
 }
@@ -231,13 +231,13 @@ func (e *Engine) CreateTable(dbName, tableName string) error {
 	defer e.mu.Unlock()
 
 	if e.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	if !e.store.DatabaseExists(dbName) {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("database %q not found", dbName), sonaerr.ErrDatabaseNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("database %q not found", dbName), qdberr.ErrDatabaseNotFound)
 	}
 	if e.store.TableExists(dbName, tableName) {
-		return sonaerr.Wrap(sonaerr.CodeAlreadyExists, fmt.Sprintf("table %q.%q already exists", dbName, tableName), sonaerr.ErrTableExists)
+		return qdberr.Wrap(qdberr.CodeAlreadyExists, fmt.Sprintf("table %q.%q already exists", dbName, tableName), qdberr.ErrTableExists)
 	}
 
 	lsn, err := e.wal.Append(wal.Entry{
@@ -266,13 +266,13 @@ func (e *Engine) dropTableLocked(dbName, tableName string) error {
 		return err
 	}
 	if e.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	if !e.store.DatabaseExists(dbName) {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("database %q not found", dbName), sonaerr.ErrDatabaseNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("database %q not found", dbName), qdberr.ErrDatabaseNotFound)
 	}
 	if !e.store.TableExists(dbName, tableName) {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, tableName), sonaerr.ErrTableNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, tableName), qdberr.ErrTableNotFound)
 	}
 
 	lsn, err := e.wal.Append(wal.Entry{
@@ -296,7 +296,7 @@ func (e *Engine) ListTables(dbName string) ([]storage.TableInfo, error) {
 	defer e.mu.RUnlock()
 
 	if e.closed {
-		return nil, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return nil, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	return e.store.ListTables(dbName)
 }
@@ -311,14 +311,14 @@ func (e *Engine) Insert(dbName, tableName, key string, value []byte) (storage.Re
 	defer e.mu.Unlock()
 
 	if e.closed {
-		return storage.Record{}, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return storage.Record{}, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	exists, err := e.store.HasKey(dbName, tableName, key)
 	if err != nil {
 		return storage.Record{}, err
 	}
 	if exists {
-		return storage.Record{}, sonaerr.Wrap(sonaerr.CodeAlreadyExists, fmt.Sprintf("key %q already exists in %s.%s", key, dbName, tableName), sonaerr.ErrKeyExists)
+		return storage.Record{}, qdberr.Wrap(qdberr.CodeAlreadyExists, fmt.Sprintf("key %q already exists in %s.%s", key, dbName, tableName), qdberr.ErrKeyExists)
 	}
 
 	return e.putLocked(dbName, tableName, key, value)
@@ -334,13 +334,13 @@ func (e *Engine) Put(dbName, tableName, key string, value []byte) (storage.Recor
 	defer e.mu.Unlock()
 
 	if e.closed {
-		return storage.Record{}, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return storage.Record{}, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	if !e.store.DatabaseExists(dbName) {
-		return storage.Record{}, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("database %q not found", dbName), sonaerr.ErrDatabaseNotFound)
+		return storage.Record{}, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("database %q not found", dbName), qdberr.ErrDatabaseNotFound)
 	}
 	if !e.store.TableExists(dbName, tableName) {
-		return storage.Record{}, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, tableName), sonaerr.ErrTableNotFound)
+		return storage.Record{}, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, tableName), qdberr.ErrTableNotFound)
 	}
 
 	return e.putLocked(dbName, tableName, key, value)
@@ -356,14 +356,14 @@ func (e *Engine) Update(dbName, tableName, key string, value []byte) (storage.Re
 	defer e.mu.Unlock()
 
 	if e.closed {
-		return storage.Record{}, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return storage.Record{}, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	exists, err := e.store.HasKey(dbName, tableName, key)
 	if err != nil {
 		return storage.Record{}, err
 	}
 	if !exists {
-		return storage.Record{}, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("key %q not found in %s.%s", key, dbName, tableName), sonaerr.ErrKeyNotFound)
+		return storage.Record{}, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("key %q not found in %s.%s", key, dbName, tableName), qdberr.ErrKeyNotFound)
 	}
 
 	return e.putLocked(dbName, tableName, key, value)
@@ -402,7 +402,7 @@ func (e *Engine) Get(dbName, tableName, key string) (storage.Record, error) {
 	defer e.mu.RUnlock()
 
 	if e.closed {
-		return storage.Record{}, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return storage.Record{}, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	return e.store.GetRecord(dbName, tableName, key)
 }
@@ -417,14 +417,14 @@ func (e *Engine) Delete(dbName, tableName, key string) error {
 	defer e.mu.Unlock()
 
 	if e.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	exists, err := e.store.HasKey(dbName, tableName, key)
 	if err != nil {
 		return err
 	}
 	if !exists {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("key %q not found in %s.%s", key, dbName, tableName), sonaerr.ErrKeyNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("key %q not found in %s.%s", key, dbName, tableName), qdberr.ErrKeyNotFound)
 	}
 
 	now := time.Now().UTC()
@@ -447,7 +447,7 @@ func (e *Engine) Scan(dbName, tableName string) ([]storage.Record, error) {
 	defer e.mu.RUnlock()
 
 	if e.closed {
-		return nil, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return nil, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	return e.store.ScanRecords(dbName, tableName)
 }
@@ -458,7 +458,7 @@ func (e *Engine) Compact(dbName, tableName string) error {
 	defer e.mu.Unlock()
 
 	if e.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	return e.store.Compact(dbName, tableName)
 }
@@ -469,7 +469,7 @@ func (e *Engine) Checkpoint() (uint64, error) {
 	defer e.mu.Unlock()
 
 	if e.closed {
-		return 0, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return 0, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	if err := e.persistAllIndexesLocked(); err != nil {
 		return 0, err
@@ -493,7 +493,7 @@ func (e *Engine) VerifyIntegrity() (storage.IntegrityReport, error) {
 	defer e.mu.RUnlock()
 
 	if e.closed {
-		return storage.IntegrityReport{}, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return storage.IntegrityReport{}, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	return e.store.VerifyIntegrity()
 }
@@ -504,7 +504,7 @@ func (e *Engine) Stats() (EngineStats, error) {
 	defer e.mu.RUnlock()
 
 	if e.closed {
-		return EngineStats{}, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return EngineStats{}, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 
 	dbs, err := e.store.ListDatabases()

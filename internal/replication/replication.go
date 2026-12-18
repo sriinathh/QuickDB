@@ -12,9 +12,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/engine"
-	"github.com/sonadb/sona-db/internal/wal"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/engine"
+	"github.com/quickdb/quick-db/internal/wal"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 const (
@@ -235,7 +235,7 @@ func (m *Manager) SyncOnce(ctx context.Context) (int, error) {
 		return 0, nil
 	}
 	if primaryURL == "" {
-		err := sonaerr.Wrap(sonaerr.CodeInvalidInput, "replica primary_url is not configured", sonaerr.ErrInvalidInput)
+		err := qdberr.Wrap(qdberr.CodeInvalidInput, "replica primary_url is not configured", qdberr.ErrInvalidInput)
 		m.setLastError(err.Error())
 		return 0, err
 	}

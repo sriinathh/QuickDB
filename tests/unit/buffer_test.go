@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/sonadb/sona-db/internal/buffer"
+	"github.com/quickdb/quick-db/internal/buffer"
 )
 
 func TestBufferPoolLRUEvictionAndIsolation(t *testing.T) {

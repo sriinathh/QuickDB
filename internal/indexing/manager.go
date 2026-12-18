@@ -11,8 +11,8 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/sonadb/sona-db/internal/schema"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/schema"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 const (
@@ -69,12 +69,12 @@ func (m *Manager) LoadTableIndexes(
 		return nil
 	}
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to read table index definitions", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to read table index definitions", err)
 	}
 
 	var defs []schema.IndexDef
 	if err := json.Unmarshal(raw, &defs); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeCorruptedData, "corrupted index definitions file", err)
+		return qdberr.Wrap(qdberr.CodeCorruptedData, "corrupted index definitions file", err)
 	}
 
 	tblMap := m.ensureTableMapLocked(dbName, tableName)
@@ -122,7 +122,7 @@ func (m *Manager) CreateIndex(
 
 	tblMap := m.ensureTableMapLocked(dbName, tableName)
 	if _, exists := tblMap[def.Name]; exists {
-		return sonaerr.Wrap(sonaerr.CodeAlreadyExists, fmt.Sprintf("index %q already exists on %s.%s", def.Name, dbName, tableName), sonaerr.ErrAlreadyExists)
+		return qdberr.Wrap(qdberr.CodeAlreadyExists, fmt.Sprintf("index %q already exists on %s.%s", def.Name, dbName, tableName), qdberr.ErrAlreadyExists)
 	}
 
 	tree := NewBPlusTree(m.order)
@@ -132,7 +132,7 @@ func (m *Manager) CreateIndex(
 			val = schema.NullValue()
 		}
 		if def.Unique && !val.IsNull() && tree.HasValue(val) {
-			return sonaerr.Wrap(sonaerr.CodeAlreadyExists, fmt.Sprintf("cannot create unique index %q: duplicate value %q", def.Name, val.String()), sonaerr.ErrAlreadyExists)
+			return qdberr.Wrap(qdberr.CodeAlreadyExists, fmt.Sprintf("cannot create unique index %q: duplicate value %q", def.Name, val.String()), qdberr.ErrAlreadyExists)
 		}
 		tree.Insert(Entry{Key: val, RecordKey: rr.RecordKey})
 	}
@@ -155,19 +155,19 @@ func (m *Manager) DropIndex(dbName, tableName, indexName string) error {
 
 	tblMap := m.getTableMapLocked(dbName, tableName)
 	if tblMap == nil {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("index %q not found", indexName), sonaerr.ErrNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("index %q not found", indexName), qdberr.ErrNotFound)
 	}
 	ti, exists := tblMap[indexName]
 	if !exists {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("index %q not found on %s.%s", indexName, dbName, tableName), sonaerr.ErrNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("index %q not found on %s.%s", indexName, dbName, tableName), qdberr.ErrNotFound)
 	}
 	if ti.def.Primary {
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, "cannot drop primary key index directly", sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, "cannot drop primary key index directly", qdberr.ErrInvalidInput)
 	}
 
 	delete(tblMap, indexName)
 	if err := os.Remove(m.indexFilePath(dbName, tableName, indexName)); err != nil && !os.IsNotExist(err) {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to remove index file", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to remove index file", err)
 	}
 	return m.saveDefsLocked(dbName, tableName)
 }
@@ -250,7 +250,7 @@ func (m *Manager) ValidateAndInsert(dbName, tableName, recordKey string, row sch
 			val = schema.NullValue()
 		}
 		if !val.IsNull() && ti.tree.HasValue(val) {
-			return sonaerr.Wrap(sonaerr.CodeAlreadyExists, fmt.Sprintf("unique constraint violation on index %q (%s=%s)", ti.def.Name, ti.def.Column, val.String()), sonaerr.ErrAlreadyExists)
+			return qdberr.Wrap(qdberr.CodeAlreadyExists, fmt.Sprintf("unique constraint violation on index %q (%s=%s)", ti.def.Name, ti.def.Column, val.String()), qdberr.ErrAlreadyExists)
 		}
 	}
 
@@ -284,7 +284,7 @@ func (m *Manager) ValidateAndUpdate(dbName, tableName, recordKey string, oldRow,
 			continue
 		}
 		if !newVal.IsNull() && ti.tree.HasValue(newVal) {
-			return sonaerr.Wrap(sonaerr.CodeAlreadyExists, fmt.Sprintf("unique constraint violation on index %q (%s=%s)", ti.def.Name, ti.def.Column, newVal.String()), sonaerr.ErrAlreadyExists)
+			return qdberr.Wrap(qdberr.CodeAlreadyExists, fmt.Sprintf("unique constraint violation on index %q (%s=%s)", ti.def.Name, ti.def.Column, newVal.String()), qdberr.ErrAlreadyExists)
 		}
 	}
 
@@ -392,11 +392,11 @@ func (m *Manager) getTableMapLocked(dbName, tableName string) map[string]*tableI
 func (m *Manager) getIndexLocked(dbName, tableName, indexName string) (*tableIndex, error) {
 	tblMap := m.getTableMapLocked(dbName, tableName)
 	if tblMap == nil {
-		return nil, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("index %q not found", indexName), sonaerr.ErrNotFound)
+		return nil, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("index %q not found", indexName), qdberr.ErrNotFound)
 	}
 	ti, ok := tblMap[indexName]
 	if !ok {
-		return nil, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("index %q not found", indexName), sonaerr.ErrNotFound)
+		return nil, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("index %q not found", indexName), qdberr.ErrNotFound)
 	}
 	return ti, nil
 }
@@ -419,16 +419,16 @@ func (m *Manager) saveDefsLocked(dbName, tableName string) error {
 
 	data, err := json.MarshalIndent(defs, "", "  ")
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to marshal index definitions", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to marshal index definitions", err)
 	}
 	defsPath := m.defsPath(dbName, tableName)
 	tmp := defsPath + ".tmp"
 	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to write index definitions", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to write index definitions", err)
 	}
 	if err := os.Rename(tmp, defsPath); err != nil {
 		_ = os.Remove(tmp)
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to replace index definitions", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to replace index definitions", err)
 	}
 	return nil
 }
@@ -449,7 +449,7 @@ func saveTreeFile(path string, tree *BPlusTree, tableMaxLSN uint64, syncFile boo
 	for _, e := range entries {
 		keyJSON, err := json.Marshal(e.Key)
 		if err != nil {
-			return sonaerr.Wrap(sonaerr.CodeInternal, "failed to encode index key", err)
+			return qdberr.Wrap(qdberr.CodeInternal, "failed to encode index key", err)
 		}
 		binary.LittleEndian.PutUint32(lenBuf[:], uint32(len(keyJSON)))
 		buf.Write(lenBuf[:])
@@ -468,27 +468,27 @@ func saveTreeFile(path string, tree *BPlusTree, tableMaxLSN uint64, syncFile boo
 	tmp := path + ".tmp"
 	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to create temp index file", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to create temp index file", err)
 	}
 	if _, err := f.Write(buf.Bytes()); err != nil {
 		_ = f.Close()
 		_ = os.Remove(tmp)
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to write index snapshot", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to write index snapshot", err)
 	}
 	if syncFile {
 		if err := f.Sync(); err != nil {
 			_ = f.Close()
 			_ = os.Remove(tmp)
-			return sonaerr.Wrap(sonaerr.CodeInternal, "failed to sync index snapshot", err)
+			return qdberr.Wrap(qdberr.CodeInternal, "failed to sync index snapshot", err)
 		}
 	}
 	if err := f.Close(); err != nil {
 		_ = os.Remove(tmp)
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to close index snapshot", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to close index snapshot", err)
 	}
 	if err := os.Rename(tmp, path); err != nil {
 		_ = os.Remove(tmp)
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to swap index snapshot", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to swap index snapshot", err)
 	}
 	return nil
 }

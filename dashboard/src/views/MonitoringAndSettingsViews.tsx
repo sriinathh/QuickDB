@@ -27,7 +27,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import type { SonaStudioClient } from "../api";
+import type { QuickStudioClient } from "../api";
 import { useToast } from "../components/ui/ToastProvider";
 import type {
   AuditEventItem,
@@ -60,7 +60,7 @@ import {
 } from "../components/ui/Primitives";
 
 interface MonitoringViewProps {
-  client: SonaStudioClient;
+  client: QuickStudioClient;
   health: HealthResponse | null;
   readiness: ReadinessResponse | null;
 }
@@ -408,7 +408,7 @@ export function MonitoringView({ client, health, readiness }: MonitoringViewProp
 }
 
 interface SettingsViewProps {
-  client: SonaStudioClient;
+  client: QuickStudioClient;
   theme: "dark" | "light";
   onToggleTheme: () => void;
   authStatus: AuthStatus | null;
@@ -705,7 +705,7 @@ export function SettingsView({
               <EmptyState
                 icon={<Archive className="h-5 w-5" />}
                 title="No backups yet"
-                description="Create a portable archive snapshot of all SONA DB tables and WAL data."
+                description="Create a portable archive snapshot of all QuickDB tables and WAL data."
               />
             ) : (
               <div className="space-y-2">
@@ -766,7 +766,7 @@ export function SettingsView({
         </Card>
       </div>
 
-      {/* SONA Cloud & Unsupported Features Disclosure */}
+      {/* QuickDB Cloud & Unsupported Features Disclosure */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader

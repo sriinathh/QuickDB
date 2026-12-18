@@ -1,0 +1,32 @@
+# Binaries & build outputs
+/bin/
+*.exe
+*.dll
+*.pdb
+
+# Local runtime data & secrets
+/data/
+
+# Dashboard
+/dashboard/node_modules/
+/dashboard/dist/
+/dashboard/.env
+*.tsbuildinfo
+
+# SDK build & cache artifacts
+/sdk/csharp/bin/
+/sdk/csharp/obj/
+/sdk/csharp/tests/bin/
+/sdk/csharp/tests/obj/
+/sdk/java/.gradle/
+/sdk/java/build/
+/sdk/java/target/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+/sdk/nodejs/node_modules/
+/sdk/php/vendor/
+
+# OS / IDE
+.DS_Store
+Thumbs.db

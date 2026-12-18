@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/schema"
-	"github.com/sonadb/sona-db/internal/storage"
-	"github.com/sonadb/sona-db/internal/wal"
+	"github.com/quickdb/quick-db/internal/schema"
+	"github.com/quickdb/quick-db/internal/storage"
+	"github.com/quickdb/quick-db/internal/wal"
 )
 
 // Stats summarizes the actions taken during crash recovery.

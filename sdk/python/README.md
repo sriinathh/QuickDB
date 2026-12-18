@@ -1,20 +1,20 @@
-# SONA DB Official Python SDK
+# QuickDB Official Python SDK
 
 ## Installation
 
 ```bash
-pip install sona-db
+pip install quickdb
 ```
 
 ## Quick Start
 
 ```python
-from sonadb import SonaClient
+from quickdb import QuickClient
 
-client = SonaClient(
+client = QuickClient(
     base_url="http://127.0.0.1:7070",
     database="app",
-    api_key="sona_live_...",
+    api_key="quickdb_live_...",
     timeout=10.0,
 )
 

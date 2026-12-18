@@ -8,9 +8,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/sonadb/sona-db/internal/engine"
-	"github.com/sonadb/sona-db/pkg/config"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/engine"
+	"github.com/quickdb/quick-db/pkg/config"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 func openTestEngine(t *testing.T) (*engine.Engine, config.Config) {
@@ -29,21 +29,21 @@ func TestEngineDatabaseTableAndCRUDLifecycle(t *testing.T) {
 	defer eng.Close()
 
 	// Security: reject unsafe identifiers.
-	if err := eng.CreateDatabase("../escape"); !sonaerr.Is(err, sonaerr.ErrInvalidInput) {
+	if err := eng.CreateDatabase("../escape"); !qdberr.Is(err, qdberr.ErrInvalidInput) {
 		t.Fatalf("expected ErrInvalidInput for traversal name, got %v", err)
 	}
 
 	if err := eng.CreateDatabase("ecommerce"); err != nil {
 		t.Fatalf("create db: %v", err)
 	}
-	if err := eng.CreateDatabase("ecommerce"); !sonaerr.Is(err, sonaerr.ErrDatabaseExists) {
+	if err := eng.CreateDatabase("ecommerce"); !qdberr.Is(err, qdberr.ErrDatabaseExists) {
 		t.Fatalf("expected ErrDatabaseExists, got %v", err)
 	}
 
 	if err := eng.CreateTable("ecommerce", "products"); err != nil {
 		t.Fatalf("create table: %v", err)
 	}
-	if err := eng.CreateTable("ecommerce", "products"); !sonaerr.Is(err, sonaerr.ErrTableExists) {
+	if err := eng.CreateTable("ecommerce", "products"); !qdberr.Is(err, qdberr.ErrTableExists) {
 		t.Fatalf("expected ErrTableExists, got %v", err)
 	}
 
@@ -55,7 +55,7 @@ func TestEngineDatabaseTableAndCRUDLifecycle(t *testing.T) {
 	if rec1.LSN == 0 {
 		t.Fatalf("expected non-zero LSN")
 	}
-	if _, err := eng.Insert("ecommerce", "products", "sku-2", []byte(`{}`)); !sonaerr.Is(err, sonaerr.ErrKeyExists) {
+	if _, err := eng.Insert("ecommerce", "products", "sku-2", []byte(`{}`)); !qdberr.Is(err, qdberr.ErrKeyExists) {
 		t.Fatalf("expected ErrKeyExists on duplicate insert, got %v", err)
 	}
 	if _, err := eng.Insert("ecommerce", "products", "sku-1", []byte(`{"name":"Mouse","price":39}`)); err != nil {
@@ -72,7 +72,7 @@ func TestEngineDatabaseTableAndCRUDLifecycle(t *testing.T) {
 	}
 
 	// Update
-	if _, err := eng.Update("ecommerce", "products", "missing", []byte(`{}`)); !sonaerr.Is(err, sonaerr.ErrKeyNotFound) {
+	if _, err := eng.Update("ecommerce", "products", "missing", []byte(`{}`)); !qdberr.Is(err, qdberr.ErrKeyNotFound) {
 		t.Fatalf("expected ErrKeyNotFound on missing update, got %v", err)
 	}
 	updated, err := eng.Update("ecommerce", "products", "sku-1", []byte(`{"name":"Mouse Pro","price":49}`))
@@ -96,10 +96,10 @@ func TestEngineDatabaseTableAndCRUDLifecycle(t *testing.T) {
 	if err := eng.Delete("ecommerce", "products", "sku-2"); err != nil {
 		t.Fatalf("delete sku-2: %v", err)
 	}
-	if _, err := eng.Get("ecommerce", "products", "sku-2"); !sonaerr.Is(err, sonaerr.ErrKeyNotFound) {
+	if _, err := eng.Get("ecommerce", "products", "sku-2"); !qdberr.Is(err, qdberr.ErrKeyNotFound) {
 		t.Fatalf("expected ErrKeyNotFound after delete, got %v", err)
 	}
-	if err := eng.Delete("ecommerce", "products", "sku-2"); !sonaerr.Is(err, sonaerr.ErrKeyNotFound) {
+	if err := eng.Delete("ecommerce", "products", "sku-2"); !qdberr.Is(err, qdberr.ErrKeyNotFound) {
 		t.Fatalf("expected ErrKeyNotFound on double delete, got %v", err)
 	}
 
@@ -170,7 +170,7 @@ func TestEngineCompactionReclaimsSpaceAndPreservesData(t *testing.T) {
 	if err != nil || string(got.Value) != `{"seq":49}` {
 		t.Fatalf("unexpected hot-key after compact: %+v (err=%v)", got, err)
 	}
-	if _, err := eng.Get("metrics", "events", "temp-key"); !sonaerr.Is(err, sonaerr.ErrKeyNotFound) {
+	if _, err := eng.Get("metrics", "events", "temp-key"); !qdberr.Is(err, qdberr.ErrKeyNotFound) {
 		t.Fatalf("expected temp-key deleted after compact, got %v", err)
 	}
 }
@@ -200,7 +200,7 @@ func TestEngineDetectsStorageCorruption(t *testing.T) {
 	}
 
 	_, err = engine.Open(cfg)
-	if !sonaerr.Is(err, sonaerr.ErrCorruptedData) {
+	if !qdberr.Is(err, qdberr.ErrCorruptedData) {
 		t.Fatalf("expected ErrCorruptedData on tampered .sdb file, got %v", err)
 	}
 }

@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace SonaDB;
+namespace QuickDB;
 
-public sealed class SonaClientConfig
+public sealed class QuickClientConfig
 {
     public string BaseUrl { get; set; } = "http://127.0.0.1:7070";
     public string Database { get; set; } = "";
@@ -47,7 +47,7 @@ public sealed class TableInfo
     [JsonPropertyName("record_count")] public int RecordCount { get; set; }
 }
 
-public sealed class SonaRecord<T>
+public sealed class QuickRecord<T>
 {
     [JsonPropertyName("database")] public string Database { get; set; } = "";
     [JsonPropertyName("table")] public string Table { get; set; } = "";

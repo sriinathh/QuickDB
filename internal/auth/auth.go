@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/security"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/security"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 // Role defines a coarse RBAC role assigned to a user or API key.
@@ -43,7 +43,7 @@ func ParseRole(raw string) (Role, error) {
 	case RoleReadOnly:
 		return RoleReadOnly, nil
 	default:
-		return "", sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("invalid role %q; allowed: admin, developer, readonly", raw), sonaerr.ErrInvalidInput)
+		return "", qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("invalid role %q; allowed: admin, developer, readonly", raw), qdberr.ErrInvalidInput)
 	}
 }
 
@@ -99,12 +99,12 @@ type Manager struct {
 func Open(dataDir string, configuredSecret string, tokenTTL time.Duration) (*Manager, error) {
 	secDir := filepath.Join(dataDir, "security")
 	if err := os.MkdirAll(secDir, 0o700); err != nil {
-		return nil, sonaerr.Wrap(sonaerr.CodeInternal, "failed to create security directory", err)
+		return nil, qdberr.Wrap(qdberr.CodeInternal, "failed to create security directory", err)
 	}
 
 	secret, err := security.LoadOrCreateSecret(filepath.Join(secDir, "token.key"), configuredSecret)
 	if err != nil {
-		return nil, sonaerr.Wrap(sonaerr.CodeInternal, "failed to initialize token signing secret", err)
+		return nil, qdberr.Wrap(qdberr.CodeInternal, "failed to initialize token signing secret", err)
 	}
 	tm, err := security.NewTokenManager(secret, tokenTTL)
 	if err != nil {
@@ -146,7 +146,7 @@ func (m *Manager) BootstrapAdmin(username, password string) (User, error) {
 	defer m.mu.Unlock()
 
 	if len(m.users) > 0 {
-		return User{}, sonaerr.Wrap(sonaerr.CodeForbidden, "initial admin bootstrap already completed", sonaerr.ErrForbidden)
+		return User{}, qdberr.Wrap(qdberr.CodeForbidden, "initial admin bootstrap already completed", qdberr.ErrForbidden)
 	}
 	return m.createUserLocked(username, password, RoleAdmin, []string{"*"})
 }
@@ -161,10 +161,10 @@ func (m *Manager) CreateUser(username, password string, role Role, allowedDBs []
 func (m *Manager) createUserLocked(username, password string, role Role, allowedDBs []string) (User, error) {
 	username = strings.TrimSpace(username)
 	if len(username) < 2 || len(username) > 64 {
-		return User{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, "username must be 2 to 64 characters", sonaerr.ErrInvalidInput)
+		return User{}, qdberr.Wrap(qdberr.CodeInvalidInput, "username must be 2 to 64 characters", qdberr.ErrInvalidInput)
 	}
 	if _, exists := m.users[username]; exists {
-		return User{}, sonaerr.Wrap(sonaerr.CodeAlreadyExists, fmt.Sprintf("user %q already exists", username), sonaerr.ErrAlreadyExists)
+		return User{}, qdberr.Wrap(qdberr.CodeAlreadyExists, fmt.Sprintf("user %q already exists", username), qdberr.ErrAlreadyExists)
 	}
 	if _, err := ParseRole(string(role)); err != nil {
 		return User{}, err
@@ -199,7 +199,7 @@ func (m *Manager) DeleteUser(username string) error {
 	defer m.mu.Unlock()
 
 	if _, exists := m.users[username]; !exists {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("user %q not found", username), sonaerr.ErrNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("user %q not found", username), qdberr.ErrNotFound)
 	}
 	delete(m.users, username)
 	for id, k := range m.apiKeysByID {
@@ -218,7 +218,7 @@ func (m *Manager) GrantDatabaseAccess(username, dbName string) error {
 
 	u, exists := m.users[username]
 	if !exists {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("user %q not found", username), sonaerr.ErrNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("user %q not found", username), qdberr.ErrNotFound)
 	}
 	for _, existing := range u.AllowedDatabases {
 		if existing == "*" || existing == dbName {
@@ -274,16 +274,16 @@ func (m *Manager) AuthenticatePassword(username, password string) (Principal, st
 	m.mu.RUnlock()
 
 	if !exists || u.Disabled {
-		return Principal{}, "", sonaerr.Wrap(sonaerr.CodeUnauthorized, "invalid username or password", sonaerr.ErrUnauthorized)
+		return Principal{}, "", qdberr.Wrap(qdberr.CodeUnauthorized, "invalid username or password", qdberr.ErrUnauthorized)
 	}
 	ok, err := security.VerifyPassword(password, u.PasswordHash)
 	if err != nil || !ok {
-		return Principal{}, "", sonaerr.Wrap(sonaerr.CodeUnauthorized, "invalid username or password", sonaerr.ErrUnauthorized)
+		return Principal{}, "", qdberr.Wrap(qdberr.CodeUnauthorized, "invalid username or password", qdberr.ErrUnauthorized)
 	}
 
 	token, _, err := m.tokens.Issue(u.Username, string(u.Role), u.AllowedDatabases)
 	if err != nil {
-		return Principal{}, "", sonaerr.Wrap(sonaerr.CodeInternal, "failed to sign session token", err)
+		return Principal{}, "", qdberr.Wrap(qdberr.CodeInternal, "failed to sign session token", err)
 	}
 
 	return Principal{
@@ -305,7 +305,7 @@ func (m *Manager) AuthenticateToken(token string) (Principal, error) {
 	u, exists := m.users[claims.Subject]
 	m.mu.RUnlock()
 	if !exists || u.Disabled {
-		return Principal{}, sonaerr.Wrap(sonaerr.CodeUnauthorized, "user account is missing or disabled", sonaerr.ErrUnauthorized)
+		return Principal{}, qdberr.Wrap(qdberr.CodeUnauthorized, "user account is missing or disabled", qdberr.ErrUnauthorized)
 	}
 
 	return Principal{
@@ -320,7 +320,7 @@ func (m *Manager) AuthenticateToken(token string) (Principal, error) {
 func (m *Manager) CreateAPIKey(owner, name string, role Role, allowedDBs []string) (APIKey, string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || len(name) > 64 {
-		return APIKey{}, "", sonaerr.Wrap(sonaerr.CodeInvalidInput, "API key name must be 1 to 64 characters", sonaerr.ErrInvalidInput)
+		return APIKey{}, "", qdberr.Wrap(qdberr.CodeInvalidInput, "API key name must be 1 to 64 characters", qdberr.ErrInvalidInput)
 	}
 	if _, err := ParseRole(string(role)); err != nil {
 		return APIKey{}, "", err
@@ -331,7 +331,7 @@ func (m *Manager) CreateAPIKey(owner, name string, role Role, allowedDBs []strin
 
 	if owner != "anonymous" {
 		if _, exists := m.users[owner]; !exists {
-			return APIKey{}, "", sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("owner user %q not found", owner), sonaerr.ErrNotFound)
+			return APIKey{}, "", qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("owner user %q not found", owner), qdberr.ErrNotFound)
 		}
 	}
 
@@ -374,10 +374,10 @@ func (m *Manager) RevokeAPIKey(id string, actor Principal) error {
 
 	k, exists := m.apiKeysByID[id]
 	if !exists {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("API key %q not found", id), sonaerr.ErrNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("API key %q not found", id), qdberr.ErrNotFound)
 	}
 	if actor.Role != RoleAdmin && k.Owner != actor.Subject {
-		return sonaerr.Wrap(sonaerr.CodeForbidden, "cannot revoke another user's API key", sonaerr.ErrForbidden)
+		return qdberr.Wrap(qdberr.CodeForbidden, "cannot revoke another user's API key", qdberr.ErrForbidden)
 	}
 	k.Revoked = true
 	m.apiKeysByID[id] = k
@@ -421,7 +421,7 @@ func (m *Manager) AuthenticateAPIKey(plaintext string) (Principal, error) {
 	m.mu.RUnlock()
 
 	if !ok || k.Revoked || !ownerExists || owner.Disabled || !security.VerifyAPIKey(plaintext, k.KeyHash) {
-		return Principal{}, sonaerr.Wrap(sonaerr.CodeUnauthorized, "invalid or revoked API key", sonaerr.ErrUnauthorized)
+		return Principal{}, qdberr.Wrap(qdberr.CodeUnauthorized, "invalid or revoked API key", qdberr.ErrUnauthorized)
 	}
 
 	return Principal{
@@ -440,18 +440,18 @@ func Authorize(p Principal, database string, action Action) error {
 		// Admin may perform all actions, scoped to AllowedDatabases.
 	case RoleDeveloper:
 		if action == ActionAdmin {
-			return sonaerr.Wrap(sonaerr.CodeForbidden, "admin role required for this operation", sonaerr.ErrForbidden)
+			return qdberr.Wrap(qdberr.CodeForbidden, "admin role required for this operation", qdberr.ErrForbidden)
 		}
 	case RoleReadOnly:
 		if action != ActionRead {
-			return sonaerr.Wrap(sonaerr.CodeForbidden, "readonly role cannot perform mutations or administrative operations", sonaerr.ErrForbidden)
+			return qdberr.Wrap(qdberr.CodeForbidden, "readonly role cannot perform mutations or administrative operations", qdberr.ErrForbidden)
 		}
 	default:
-		return sonaerr.Wrap(sonaerr.CodeForbidden, "insufficient permissions", sonaerr.ErrForbidden)
+		return qdberr.Wrap(qdberr.CodeForbidden, "insufficient permissions", qdberr.ErrForbidden)
 	}
 
 	if database != "" && !allowsDatabase(p.AllowedDatabases, database) {
-		return sonaerr.Wrap(sonaerr.CodeForbidden, fmt.Sprintf("access denied for database %q", database), sonaerr.ErrForbidden)
+		return qdberr.Wrap(qdberr.CodeForbidden, fmt.Sprintf("access denied for database %q", database), qdberr.ErrForbidden)
 	}
 	return nil
 }
@@ -491,11 +491,11 @@ func (m *Manager) load() error {
 		return nil
 	}
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to read auth store", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to read auth store", err)
 	}
 	var st authStore
 	if err := json.Unmarshal(data, &st); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeCorruptedData, "corrupted auth store", sonaerr.ErrCorruptedData)
+		return qdberr.Wrap(qdberr.CodeCorruptedData, "corrupted auth store", qdberr.ErrCorruptedData)
 	}
 	if st.Users != nil {
 		m.users = st.Users
@@ -516,15 +516,15 @@ func (m *Manager) saveLocked() error {
 	}
 	data, err := json.MarshalIndent(st, "", "  ")
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to encode auth store", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to encode auth store", err)
 	}
 	tmp := m.storePath + ".tmp"
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to write temp auth store", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to write temp auth store", err)
 	}
 	if err := os.Rename(tmp, m.storePath); err != nil {
 		_ = os.Remove(tmp)
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to swap auth store", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to swap auth store", err)
 	}
 	return nil
 }

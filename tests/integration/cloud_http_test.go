@@ -9,7 +9,7 @@ import (
 
 func TestCloudSelfServiceRegistrationTenantsQuotasAndBilling(t *testing.T) {
 	dataDir := t.TempDir()
-	const baseURL = "http://sona.local"
+	const baseURL = "http://quickdb.local"
 
 	eng, srv := openAuthedServer(t, dataDir, 0, 0)
 	t.Cleanup(func() {

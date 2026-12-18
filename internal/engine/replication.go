@@ -4,9 +4,9 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/schema"
-	"github.com/sonadb/sona-db/internal/wal"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/schema"
+	"github.com/quickdb/quick-db/internal/wal"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 // WALEntriesSince returns committed WAL entries with LSN strictly greater than sinceLSN,
@@ -16,7 +16,7 @@ func (e *Engine) WALEntriesSince(sinceLSN uint64) ([]wal.Entry, uint64, error) {
 	defer e.mu.RUnlock()
 
 	if e.closed {
-		return nil, 0, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return nil, 0, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	all, err := e.wal.ReadAll()
 	if err != nil {
@@ -40,7 +40,7 @@ func (e *Engine) ApplyReplicatedWAL(entries []wal.Entry) (uint64, error) {
 	defer e.mu.Unlock()
 
 	if e.closed {
-		return 0, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return 0, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	if e.pendingRepTxns == nil {
 		e.pendingRepTxns = make(map[uint64][]wal.Entry)

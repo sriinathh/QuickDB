@@ -1,4 +1,4 @@
-package sonadb
+package quickdb
 
 import (
 	"bytes"
@@ -17,7 +17,7 @@ import (
 const DefaultBaseURL = "http://127.0.0.1:7070"
 const DefaultTimeout = 10 * time.Second
 
-// Config configures a SONA DB Go SDK client.
+// Config configures a QuickDB Go SDK client.
 type Config struct {
 	BaseURL    string
 	Database   string
@@ -27,7 +27,7 @@ type Config struct {
 	HTTPClient *http.Client
 }
 
-// APIError represents a structured error returned by the SONA DB server.
+// APIError represents a structured error returned by the QuickDB server.
 type APIError struct {
 	StatusCode int
 	Code       string
@@ -36,9 +36,9 @@ type APIError struct {
 
 func (e *APIError) Error() string {
 	if e.Code != "" {
-		return fmt.Sprintf("sonadb (%d %s): %s", e.StatusCode, e.Code, e.Message)
+		return fmt.Sprintf("quickdb (%d %s): %s", e.StatusCode, e.Code, e.Message)
 	}
-	return fmt.Sprintf("sonadb (%d): %s", e.StatusCode, e.Message)
+	return fmt.Sprintf("quickdb (%d): %s", e.StatusCode, e.Message)
 }
 
 // Record represents a stored key-value record.
@@ -114,7 +114,7 @@ type LoginResult struct {
 	AllowedDatabases []string `json:"allowed_databases"`
 }
 
-// Transaction represents an active ACID transaction on the SONA DB server.
+// Transaction represents an active ACID transaction on the QuickDB server.
 type Transaction struct {
 	client         *Client
 	ID             uint64 `json:"transaction_id"`
@@ -122,7 +122,7 @@ type Transaction struct {
 	State          string `json:"state"`
 }
 
-// Client communicates with a SONA DB server over its HTTP/JSON v1 API.
+// Client communicates with a QuickDB server over its HTTP/JSON v1 API.
 type Client struct {
 	mu         sync.RWMutex
 	baseURL    string
@@ -132,7 +132,7 @@ type Client struct {
 	httpClient *http.Client
 }
 
-// NewClient constructs a configured SONA DB Client.
+// NewClient constructs a configured QuickDB Client.
 func NewClient(cfg Config) *Client {
 	base := strings.TrimRight(strings.TrimSpace(cfg.BaseURL), "/")
 	if base == "" {
@@ -443,7 +443,7 @@ func (c *Client) requireDatabase() (string, error) {
 	db := c.database
 	c.mu.RUnlock()
 	if db == "" {
-		return "", errors.New("sonadb: no database selected; call UseDatabase or set Config.Database")
+		return "", errors.New("quickdb: no database selected; call UseDatabase or set Config.Database")
 	}
 	return db, nil
 }
@@ -453,14 +453,14 @@ func (c *Client) do(ctx context.Context, method, path string, body any, dst any)
 	if body != nil {
 		raw, err := json.Marshal(body)
 		if err != nil {
-			return fmt.Errorf("sonadb: marshal request: %w", err)
+			return fmt.Errorf("quickdb: marshal request: %w", err)
 		}
 		reqBody = bytes.NewReader(raw)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, reqBody)
 	if err != nil {
-		return fmt.Errorf("sonadb: build request: %w", err)
+		return fmt.Errorf("quickdb: build request: %w", err)
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -479,13 +479,13 @@ func (c *Client) do(ctx context.Context, method, path string, body any, dst any)
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return fmt.Errorf("sonadb: request failed: %w", err)
+		return fmt.Errorf("quickdb: request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
 	respBytes, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return fmt.Errorf("sonadb: read response: %w", err)
+		return fmt.Errorf("quickdb: read response: %w", err)
 	}
 
 	if resp.StatusCode >= 400 {
@@ -510,7 +510,7 @@ func (c *Client) do(ctx context.Context, method, path string, body any, dst any)
 
 	if dst != nil && len(bytes.TrimSpace(respBytes)) > 0 {
 		if err := json.Unmarshal(respBytes, dst); err != nil {
-			return fmt.Errorf("sonadb: decode response: %w", err)
+			return fmt.Errorf("quickdb: decode response: %w", err)
 		}
 	}
 	return nil
@@ -522,7 +522,7 @@ func marshalValue(v any) (json.RawMessage, error) {
 	}
 	b, err := json.Marshal(v)
 	if err != nil {
-		return nil, fmt.Errorf("sonadb: marshal value: %w", err)
+		return nil, fmt.Errorf("quickdb: marshal value: %w", err)
 	}
 	return json.RawMessage(b), nil
 }

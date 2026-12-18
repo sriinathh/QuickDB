@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"strings"
 
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
-// DataType identifies the SQL column type supported by SONA DB.
+// DataType identifies the SQL column type supported by QuickDB.
 type DataType string
 
 const (
@@ -39,7 +39,7 @@ func ParseDataType(raw string) (DataType, error) {
 	case "JSON", "JSONB":
 		return TypeJSON, nil
 	default:
-		return "", sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unsupported column type %q", raw), sonaerr.ErrInvalidInput)
+		return "", qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unsupported column type %q", raw), qdberr.ErrInvalidInput)
 	}
 }
 
@@ -147,11 +147,11 @@ func Coerce(v Value, targetType DataType) (Value, error) {
 			if math.Trunc(v.Float) == v.Float {
 				return IntValue(int64(v.Float)), nil
 			}
-			return Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("cannot coerce float %v to INT", v.Float), sonaerr.ErrInvalidInput)
+			return Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("cannot coerce float %v to INT", v.Float), qdberr.ErrInvalidInput)
 		case TypeText:
 			n, err := strconv.ParseInt(strings.TrimSpace(v.Text), 10, 64)
 			if err != nil {
-				return Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("cannot coerce %q to INT", v.Text), sonaerr.ErrInvalidInput)
+				return Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("cannot coerce %q to INT", v.Text), qdberr.ErrInvalidInput)
 			}
 			return IntValue(n), nil
 		}
@@ -164,7 +164,7 @@ func Coerce(v Value, targetType DataType) (Value, error) {
 		case TypeText:
 			f, err := strconv.ParseFloat(strings.TrimSpace(v.Text), 64)
 			if err != nil {
-				return Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("cannot coerce %q to FLOAT", v.Text), sonaerr.ErrInvalidInput)
+				return Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("cannot coerce %q to FLOAT", v.Text), qdberr.ErrInvalidInput)
 			}
 			return FloatValue(f), nil
 		}
@@ -177,7 +177,7 @@ func Coerce(v Value, targetType DataType) (Value, error) {
 		switch v.Type {
 		case TypeText, TypeJSON:
 			if !json.Valid([]byte(v.Text)) {
-				return Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, "invalid JSON literal", sonaerr.ErrInvalidInput)
+				return Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, "invalid JSON literal", qdberr.ErrInvalidInput)
 			}
 			return Value{Type: TypeJSON, Text: v.Text}, nil
 		default:
@@ -193,12 +193,12 @@ func Coerce(v Value, targetType DataType) (Value, error) {
 		case TypeText:
 			b, err := strconv.ParseBool(strings.TrimSpace(v.Text))
 			if err != nil {
-				return Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("cannot coerce %q to BOOL", v.Text), sonaerr.ErrInvalidInput)
+				return Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("cannot coerce %q to BOOL", v.Text), qdberr.ErrInvalidInput)
 			}
 			return BoolValue(b), nil
 		}
 	}
-	return Value{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("cannot convert %s to %s", v.Type, targetType), sonaerr.ErrInvalidInput)
+	return Value{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("cannot convert %s to %s", v.Type, targetType), qdberr.ErrInvalidInput)
 }
 
 // CompareValues compares two typed Values, returning -1, 0, or 1.
@@ -298,7 +298,7 @@ func (ts TableSchema) Column(colName string) (ColumnDef, bool) {
 // Validate validates column names, uniqueness of column definitions, and primary key references.
 func (ts *TableSchema) Validate() error {
 	if len(ts.Columns) == 0 {
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, "table schema must define at least one column", sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, "table schema must define at least one column", qdberr.ErrInvalidInput)
 	}
 	seen := make(map[string]struct{}, len(ts.Columns))
 	pkCount := 0
@@ -306,11 +306,11 @@ func (ts *TableSchema) Validate() error {
 		col := &ts.Columns[i]
 		col.Name = strings.TrimSpace(col.Name)
 		if col.Name == "" || len(col.Name) > 64 {
-			return sonaerr.Wrap(sonaerr.CodeInvalidInput, "column name must be 1 to 64 characters", sonaerr.ErrInvalidInput)
+			return qdberr.Wrap(qdberr.CodeInvalidInput, "column name must be 1 to 64 characters", qdberr.ErrInvalidInput)
 		}
 		lower := strings.ToLower(col.Name)
 		if _, dup := seen[lower]; dup {
-			return sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("duplicate column %q", col.Name), sonaerr.ErrInvalidInput)
+			return qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("duplicate column %q", col.Name), qdberr.ErrInvalidInput)
 		}
 		seen[lower] = struct{}{}
 
@@ -324,7 +324,7 @@ func (ts *TableSchema) Validate() error {
 		}
 	}
 	if pkCount > 1 {
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, "only single-column PRIMARY KEY is currently supported", sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, "only single-column PRIMARY KEY is currently supported", qdberr.ErrInvalidInput)
 	}
 	if ts.PrimaryKey != "" {
 		found := false
@@ -339,7 +339,7 @@ func (ts *TableSchema) Validate() error {
 			}
 		}
 		if !found {
-			return sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("primary key column %q does not exist", ts.PrimaryKey), sonaerr.ErrInvalidInput)
+			return qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("primary key column %q does not exist", ts.PrimaryKey), qdberr.ErrInvalidInput)
 		}
 	}
 
@@ -349,7 +349,7 @@ func (ts *TableSchema) Validate() error {
 		fk := &ts.ForeignKeys[i]
 		colDef, ok := ts.Column(fk.Column)
 		if !ok {
-			return sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("foreign key column %q does not exist", fk.Column), sonaerr.ErrInvalidInput)
+			return qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("foreign key column %q does not exist", fk.Column), qdberr.ErrInvalidInput)
 		}
 		fk.Column = colDef.Name
 		fkSeen[strings.ToLower(fk.Column)] = struct{}{}
@@ -403,7 +403,7 @@ func EncodeRow(ts TableSchema, row Row) ([]byte, error) {
 func DecodeRow(ts TableSchema, data []byte) (Row, error) {
 	var rawMap map[string]json.RawMessage
 	if err := json.Unmarshal(data, &rawMap); err != nil {
-		return nil, sonaerr.Wrap(sonaerr.CodeCorruptedData, "failed to decode SQL row JSON", err)
+		return nil, qdberr.Wrap(qdberr.CodeCorruptedData, "failed to decode SQL row JSON", err)
 	}
 	row := make(Row, len(ts.Columns))
 	for _, col := range ts.Columns {
@@ -435,19 +435,19 @@ func decodeJSONValue(dt DataType, raw json.RawMessage) (Value, error) {
 			if err2 := json.Unmarshal(raw, &f); err2 == nil {
 				return IntValue(int64(f)), nil
 			}
-			return Value{}, sonaerr.Wrap(sonaerr.CodeCorruptedData, "invalid INT value in row", err)
+			return Value{}, qdberr.Wrap(qdberr.CodeCorruptedData, "invalid INT value in row", err)
 		}
 		return IntValue(v), nil
 	case TypeFloat:
 		var v float64
 		if err := json.Unmarshal(raw, &v); err != nil {
-			return Value{}, sonaerr.Wrap(sonaerr.CodeCorruptedData, "invalid FLOAT value in row", err)
+			return Value{}, qdberr.Wrap(qdberr.CodeCorruptedData, "invalid FLOAT value in row", err)
 		}
 		return FloatValue(v), nil
 	case TypeBool:
 		var v bool
 		if err := json.Unmarshal(raw, &v); err != nil {
-			return Value{}, sonaerr.Wrap(sonaerr.CodeCorruptedData, "invalid BOOL value in row", err)
+			return Value{}, qdberr.Wrap(qdberr.CodeCorruptedData, "invalid BOOL value in row", err)
 		}
 		return BoolValue(v), nil
 	case TypeJSON:

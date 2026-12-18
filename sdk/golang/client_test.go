@@ -1,4 +1,4 @@
-package sonadb_test
+package quickdb_test
 
 import (
 	"context"
@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/engine"
-	"github.com/sonadb/sona-db/internal/security"
-	"github.com/sonadb/sona-db/internal/server"
-	"github.com/sonadb/sona-db/pkg/config"
-	sonadb "github.com/sonadb/sona-db/sdk/golang"
+	"github.com/quickdb/quick-db/internal/engine"
+	"github.com/quickdb/quick-db/internal/security"
+	"github.com/quickdb/quick-db/internal/server"
+	"github.com/quickdb/quick-db/pkg/config"
+	quickdb "github.com/quickdb/quick-db/sdk/golang"
 )
 
 type handlerRoundTripper struct {
@@ -53,8 +53,8 @@ func TestGoSDKFullWorkflowAgainstServer(t *testing.T) {
 		t.Fatalf("bootstrap admin: %v", err)
 	}
 
-	client := sonadb.NewClient(sonadb.Config{
-		BaseURL: "http://sona.local",
+	client := quickdb.NewClient(quickdb.Config{
+		BaseURL: "http://quickdb.local",
 		Timeout: 5 * time.Second,
 		HTTPClient: &http.Client{
 			Transport: handlerRoundTripper{h: srv.Handler()},
@@ -101,7 +101,7 @@ func TestGoSDKFullWorkflowAgainstServer(t *testing.T) {
 	if _, err := client.Get(ctx, "kv_items", "k1"); err == nil {
 		t.Fatalf("expected error getting deleted key")
 	} else {
-		var apiErr *sonadb.APIError
+		var apiErr *quickdb.APIError
 		if !errors.As(err, &apiErr) || apiErr.StatusCode != 404 {
 			t.Fatalf("expected 404 APIError, got %v", err)
 		}

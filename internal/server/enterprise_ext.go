@@ -10,12 +10,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/auth"
-	"github.com/sonadb/sona-db/internal/query"
-	"github.com/sonadb/sona-db/internal/replication"
-	"github.com/sonadb/sona-db/internal/security"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
-	"github.com/sonadb/sona-db/pkg/protocol"
+	"github.com/quickdb/quick-db/internal/auth"
+	"github.com/quickdb/quick-db/internal/query"
+	"github.com/quickdb/quick-db/internal/replication"
+	"github.com/quickdb/quick-db/internal/security"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
+	"github.com/quickdb/quick-db/pkg/protocol"
 )
 
 // ReplicationManager returns the server's primary/replica replication coordinator.
@@ -25,7 +25,7 @@ func (s *Server) ReplicationManager() *replication.Manager {
 
 func (s *Server) ensureWritable() error {
 	if s.repMgr != nil && s.repMgr.IsReadOnly() {
-		return sonaerr.Wrap(sonaerr.CodeReadOnly, "node is running as a read-only replica; promote to primary before writing", sonaerr.ErrReadOnlyReplica)
+		return qdberr.Wrap(qdberr.CodeReadOnly, "node is running as a read-only replica; promote to primary before writing", qdberr.ErrReadOnlyReplica)
 	}
 	return nil
 }
@@ -37,7 +37,7 @@ func (s *Server) handlePrepareSQL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.TrimSpace(req.SQL) == "" {
-		writeError(w, sonaerr.Wrap(sonaerr.CodeInvalidInput, "sql statement is required", sonaerr.ErrInvalidInput))
+		writeError(w, qdberr.Wrap(qdberr.CodeInvalidInput, "sql statement is required", qdberr.ErrInvalidInput))
 		return
 	}
 
@@ -70,7 +70,7 @@ func (s *Server) handleExecutePrepared(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	ps, ok := s.engine.GetPrepared(id)
 	if !ok {
-		writeError(w, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("prepared statement %q not found", id), sonaerr.ErrNotFound))
+		writeError(w, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("prepared statement %q not found", id), qdberr.ErrNotFound))
 		return
 	}
 
@@ -154,7 +154,7 @@ func (s *Server) handleReplicationWAL(w http.ResponseWriter, r *http.Request) {
 	if raw := strings.TrimSpace(r.URL.Query().Get("since")); raw != "" {
 		v, err := strconv.ParseUint(raw, 10, 64)
 		if err != nil {
-			writeError(w, sonaerr.Wrap(sonaerr.CodeInvalidInput, "invalid since LSN parameter", sonaerr.ErrInvalidInput))
+			writeError(w, qdberr.Wrap(qdberr.CodeInvalidInput, "invalid since LSN parameter", qdberr.ErrInvalidInput))
 			return
 		}
 		sinceLSN = v
@@ -257,7 +257,7 @@ func (s *Server) handleListAuditEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	events, err := security.ReadAuditEvents(filepath.Join(s.cfg.DataDir, "logs", "audit.log"), limit)
 	if err != nil {
-		writeError(w, sonaerr.Wrap(sonaerr.CodeInternal, "failed to read audit log", err))
+		writeError(w, qdberr.Wrap(qdberr.CodeInternal, "failed to read audit log", err))
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"events": events})
@@ -298,7 +298,7 @@ func (s *Server) handleTelemetryStream(w http.ResponseWriter, r *http.Request) {
 			"timestamp": time.Now().UTC(),
 			"health": protocol.HealthResponse{
 				Status:       "ok",
-				Engine:       "sona-core",
+				Engine:       "quickdb-core",
 				Version:      st.Version,
 				UptimeSec:    st.Uptime.Seconds(),
 				Databases:    st.Databases,
@@ -350,7 +350,7 @@ func (s *Server) handleTelemetryStream(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleStudioUI(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.URL.Path, "/api/") {
-		writeError(w, sonaerr.Wrap(sonaerr.CodeNotFound, "API endpoint not found", sonaerr.ErrNotFound))
+		writeError(w, qdberr.Wrap(qdberr.CodeNotFound, "API endpoint not found", qdberr.ErrNotFound))
 		return
 	}
 
@@ -362,9 +362,9 @@ func (s *Server) handleStudioUI(w http.ResponseWriter, r *http.Request) {
 	}
 	if studioDir == "" {
 		writeJSON(w, http.StatusOK, map[string]any{
-			"service": "SONA DB",
+			"service": "QuickDB",
 			"status":  "running",
-			"hint":    "Build dashboard/dist or pass -studio-dir to serve SONA Studio directly",
+			"hint":    "Build dashboard/dist or pass -studio-dir to serve QuickDB Studio directly",
 		})
 		return
 	}
@@ -374,7 +374,7 @@ func (s *Server) handleStudioUI(w http.ResponseWriter, r *http.Request) {
 		rel = "index.html"
 	}
 	if strings.Contains(rel, "..") {
-		writeError(w, sonaerr.Wrap(sonaerr.CodeForbidden, "invalid asset path", sonaerr.ErrForbidden))
+		writeError(w, qdberr.Wrap(qdberr.CodeForbidden, "invalid asset path", qdberr.ErrForbidden))
 		return
 	}
 

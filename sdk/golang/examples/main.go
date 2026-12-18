@@ -6,12 +6,12 @@ import (
 	"log"
 	"time"
 
-	sonadb "github.com/sonadb/sona-db/sdk/golang"
+	quickdb "github.com/quickdb/quick-db/sdk/golang"
 )
 
 func main() {
 	ctx := context.Background()
-	client := sonadb.NewClient(sonadb.Config{
+	client := quickdb.NewClient(quickdb.Config{
 		BaseURL: "http://127.0.0.1:7070",
 		Timeout: 10 * time.Second,
 	})
@@ -20,7 +20,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("health check failed: %v", err)
 	}
-	fmt.Printf("Connected to SONA DB %s (status=%s)\n", health.Version, health.Status)
+	fmt.Printf("Connected to QuickDB %s (status=%s)\n", health.Version, health.Status)
 
 	if _, err := client.CreateDatabase(ctx, "example_go"); err != nil {
 		log.Printf("create database: %v", err)

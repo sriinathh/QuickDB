@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// ErrorResponse is the standard error envelope returned by SONA DB HTTP APIs.
+// ErrorResponse is the standard error envelope returned by QuickDB HTTP APIs.
 type ErrorResponse struct {
 	Error ErrorDetail `json:"error"`
 }

@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/query"
-	"github.com/sonadb/sona-db/internal/schema"
-	"github.com/sonadb/sona-db/internal/storage"
-	"github.com/sonadb/sona-db/internal/transaction"
-	"github.com/sonadb/sona-db/internal/wal"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/query"
+	"github.com/quickdb/quick-db/internal/schema"
+	"github.com/quickdb/quick-db/internal/storage"
+	"github.com/quickdb/quick-db/internal/transaction"
+	"github.com/quickdb/quick-db/internal/wal"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 // BeginTxn starts a new ACID transaction with the specified isolation level.
@@ -18,7 +18,7 @@ func (e *Engine) BeginTxn(isolation transaction.IsolationLevel) (*transaction.Tx
 	closed := e.closed
 	e.mu.RUnlock()
 	if closed {
-		return nil, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return nil, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	return e.txnMgr.Begin(isolation)
 }
@@ -36,7 +36,7 @@ func (e *Engine) ListActiveTxns() []*transaction.Txn {
 // RollbackTxn aborts txn, discards staged mutations, and releases all locks.
 func (e *Engine) RollbackTxn(txn *transaction.Txn) error {
 	if txn == nil {
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, "transaction must not be nil", sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, "transaction must not be nil", qdberr.ErrInvalidInput)
 	}
 	return e.txnMgr.Rollback(txn)
 }
@@ -45,7 +45,7 @@ func (e *Engine) RollbackTxn(txn *transaction.Txn) error {
 // updates storage and B+ Tree indexes, and releases all locks.
 func (e *Engine) CommitTxn(txn *transaction.Txn) error {
 	if txn == nil {
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, "transaction must not be nil", sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, "transaction must not be nil", qdberr.ErrInvalidInput)
 	}
 
 	return e.txnMgr.Commit(txn, func(ops []transaction.StagedOp) error {
@@ -53,7 +53,7 @@ func (e *Engine) CommitTxn(txn *transaction.Txn) error {
 		defer e.mu.Unlock()
 
 		if e.closed {
-			return sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+			return qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 		}
 
 		now := time.Now().UTC()
@@ -164,7 +164,7 @@ func (e *Engine) TxnGet(txn *transaction.Txn, dbName, tableName, key string) (st
 
 	if staged, ok := txn.LookupStaged(dbName, tableName, key); ok {
 		if staged.Kind == transaction.OpDelete {
-			return storage.Record{}, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("key %q not found in %s.%s", key, dbName, tableName), sonaerr.ErrKeyNotFound)
+			return storage.Record{}, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("key %q not found in %s.%s", key, dbName, tableName), qdberr.ErrKeyNotFound)
 		}
 		valCopy := make([]byte, len(staged.Value))
 		copy(valCopy, staged.Value)
@@ -178,7 +178,7 @@ func (e *Engine) TxnGet(txn *transaction.Txn, dbName, tableName, key string) (st
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	if e.closed {
-		return storage.Record{}, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return storage.Record{}, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	return e.store.GetRecord(dbName, tableName, key)
 }
@@ -197,10 +197,10 @@ func (e *Engine) TxnPut(txn *transaction.Txn, dbName, tableName, key string, val
 	exists := e.store.TableExists(dbName, tableName)
 	e.mu.RUnlock()
 	if closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	if !exists {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, tableName), sonaerr.ErrTableNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, tableName), qdberr.ErrTableNotFound)
 	}
 
 	return txn.StagePut(dbName, tableName, key, value, nil, false)
@@ -217,7 +217,7 @@ func (e *Engine) TxnDelete(txn *transaction.Txn, dbName, tableName, key string) 
 
 	if staged, ok := txn.LookupStaged(dbName, tableName, key); ok {
 		if staged.Kind == transaction.OpDelete {
-			return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("key %q not found in %s.%s", key, dbName, tableName), sonaerr.ErrKeyNotFound)
+			return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("key %q not found in %s.%s", key, dbName, tableName), qdberr.ErrKeyNotFound)
 		}
 		return txn.StageDelete(dbName, tableName, key, staged.Row)
 	}
@@ -227,13 +227,13 @@ func (e *Engine) TxnDelete(txn *transaction.Txn, dbName, tableName, key string) 
 	hasKey, err := e.store.HasKey(dbName, tableName, key)
 	e.mu.RUnlock()
 	if closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	if err != nil {
 		return err
 	}
 	if !hasKey {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("key %q not found in %s.%s", key, dbName, tableName), sonaerr.ErrKeyNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("key %q not found in %s.%s", key, dbName, tableName), qdberr.ErrKeyNotFound)
 	}
 	return txn.StageDelete(dbName, tableName, key, nil)
 }
@@ -241,7 +241,7 @@ func (e *Engine) TxnDelete(txn *transaction.Txn, dbName, tableName, key string) 
 // ExecuteSQLInTxn executes a SQL DML query within an active transaction using 2PL locks and staged writes.
 func (e *Engine) ExecuteSQLInTxn(txn *transaction.Txn, dbName, sqlText string) (query.Result, error) {
 	if txn == nil {
-		return query.Result{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, "transaction must not be nil", sonaerr.ErrInvalidInput)
+		return query.Result{}, qdberr.Wrap(qdberr.CodeInvalidInput, "transaction must not be nil", qdberr.ErrInvalidInput)
 	}
 	return query.Execute(&txnSQLBackend{eng: e, txn: txn}, dbName, sqlText)
 }
@@ -260,11 +260,11 @@ func (b *txnSQLBackend) DatabaseExists(db string) bool {
 }
 
 func (b *txnSQLBackend) CreateDatabase(string) error {
-	return sonaerr.Wrap(sonaerr.CodeInvalidInput, "DDL CREATE DATABASE is not allowed inside a transaction", sonaerr.ErrInvalidInput)
+	return qdberr.Wrap(qdberr.CodeInvalidInput, "DDL CREATE DATABASE is not allowed inside a transaction", qdberr.ErrInvalidInput)
 }
 
 func (b *txnSQLBackend) DropDatabase(string) error {
-	return sonaerr.Wrap(sonaerr.CodeInvalidInput, "DDL DROP DATABASE is not allowed inside a transaction", sonaerr.ErrInvalidInput)
+	return qdberr.Wrap(qdberr.CodeInvalidInput, "DDL DROP DATABASE is not allowed inside a transaction", qdberr.ErrInvalidInput)
 }
 
 func (b *txnSQLBackend) ListDatabases() ([]string, error) {
@@ -282,11 +282,11 @@ func (b *txnSQLBackend) ListDatabases() ([]string, error) {
 }
 
 func (b *txnSQLBackend) CreateSQLTable(string, schema.TableSchema) error {
-	return sonaerr.Wrap(sonaerr.CodeInvalidInput, "DDL CREATE TABLE is not allowed inside a transaction", sonaerr.ErrInvalidInput)
+	return qdberr.Wrap(qdberr.CodeInvalidInput, "DDL CREATE TABLE is not allowed inside a transaction", qdberr.ErrInvalidInput)
 }
 
 func (b *txnSQLBackend) DropTable(string, string) error {
-	return sonaerr.Wrap(sonaerr.CodeInvalidInput, "DDL DROP TABLE is not allowed inside a transaction", sonaerr.ErrInvalidInput)
+	return qdberr.Wrap(qdberr.CodeInvalidInput, "DDL DROP TABLE is not allowed inside a transaction", qdberr.ErrInvalidInput)
 }
 
 func (b *txnSQLBackend) ListTables(db string) ([]string, error) {
@@ -310,11 +310,11 @@ func (b *txnSQLBackend) GetTableSchema(db, table string) (schema.TableSchema, bo
 }
 
 func (b *txnSQLBackend) CreateIndex(string, schema.IndexDef) error {
-	return sonaerr.Wrap(sonaerr.CodeInvalidInput, "DDL CREATE INDEX is not allowed inside a transaction", sonaerr.ErrInvalidInput)
+	return qdberr.Wrap(qdberr.CodeInvalidInput, "DDL CREATE INDEX is not allowed inside a transaction", qdberr.ErrInvalidInput)
 }
 
 func (b *txnSQLBackend) DropIndex(string, string, string) error {
-	return sonaerr.Wrap(sonaerr.CodeInvalidInput, "DDL DROP INDEX is not allowed inside a transaction", sonaerr.ErrInvalidInput)
+	return qdberr.Wrap(qdberr.CodeInvalidInput, "DDL DROP INDEX is not allowed inside a transaction", qdberr.ErrInvalidInput)
 }
 
 func (b *txnSQLBackend) ListIndexes(db, table string) ([]schema.IndexDef, error) {
@@ -351,7 +351,7 @@ func (b *txnSQLBackend) ScanTableRows(db, table string) ([]query.RowEntry, error
 	ts, ok := b.eng.store.GetTableSchema(db, table)
 	if !ok {
 		b.eng.mu.RUnlock()
-		return nil, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q has no SQL schema", db, table), sonaerr.ErrTableNotFound)
+		return nil, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q has no SQL schema", db, table), qdberr.ErrTableNotFound)
 	}
 	recs, err := b.eng.store.ScanRecords(db, table)
 	b.eng.mu.RUnlock()
@@ -410,11 +410,11 @@ func (b *txnSQLBackend) GetRowByKey(db, table, recordKey string) (schema.Row, bo
 	defer b.eng.mu.RUnlock()
 	ts, ok := b.eng.store.GetTableSchema(db, table)
 	if !ok {
-		return nil, false, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q has no SQL schema", db, table), sonaerr.ErrTableNotFound)
+		return nil, false, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q has no SQL schema", db, table), qdberr.ErrTableNotFound)
 	}
 	rec, err := b.eng.store.GetRecord(db, table, recordKey)
 	if err != nil {
-		if sonaerr.Is(err, sonaerr.ErrKeyNotFound) {
+		if qdberr.Is(err, qdberr.ErrKeyNotFound) {
 			return nil, false, nil
 		}
 		return nil, false, err
@@ -432,14 +432,14 @@ func (b *txnSQLBackend) InsertRow(db, table, recordKey string, row schema.Row) e
 	}
 
 	if staged, ok := b.txn.LookupStaged(db, table, recordKey); ok && staged.Kind == transaction.OpPut {
-		return sonaerr.Wrap(sonaerr.CodeAlreadyExists, fmt.Sprintf("duplicate primary key %q in %s.%s", recordKey, db, table), sonaerr.ErrKeyExists)
+		return qdberr.Wrap(qdberr.CodeAlreadyExists, fmt.Sprintf("duplicate primary key %q in %s.%s", recordKey, db, table), qdberr.ErrKeyExists)
 	}
 
 	b.eng.mu.RLock()
 	ts, ok := b.eng.store.GetTableSchema(db, table)
 	if !ok {
 		b.eng.mu.RUnlock()
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q has no SQL schema", db, table), sonaerr.ErrTableNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q has no SQL schema", db, table), qdberr.ErrTableNotFound)
 	}
 	exists, err := b.eng.store.HasKey(db, table, recordKey)
 	b.eng.mu.RUnlock()
@@ -449,7 +449,7 @@ func (b *txnSQLBackend) InsertRow(db, table, recordKey string, row schema.Row) e
 	if exists {
 		// Allow re-inserting a key deleted earlier within the same transaction.
 		if staged, ok := b.txn.LookupStaged(db, table, recordKey); !ok || staged.Kind != transaction.OpDelete {
-			return sonaerr.Wrap(sonaerr.CodeAlreadyExists, fmt.Sprintf("duplicate primary key %q in %s.%s", recordKey, db, table), sonaerr.ErrKeyExists)
+			return qdberr.Wrap(qdberr.CodeAlreadyExists, fmt.Sprintf("duplicate primary key %q in %s.%s", recordKey, db, table), qdberr.ErrKeyExists)
 		}
 	}
 
@@ -469,7 +469,7 @@ func (b *txnSQLBackend) UpdateRow(db, table, recordKey string, oldRow, newRow sc
 	ts, ok := b.eng.store.GetTableSchema(db, table)
 	b.eng.mu.RUnlock()
 	if !ok {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q has no SQL schema", db, table), sonaerr.ErrTableNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q has no SQL schema", db, table), qdberr.ErrTableNotFound)
 	}
 	encoded, err := schema.EncodeRow(ts, newRow)
 	if err != nil {

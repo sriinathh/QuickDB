@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 // TokenClaims carries authenticated identity and RBAC metadata inside a signed bearer token.
@@ -32,7 +32,7 @@ type TokenManager struct {
 // NewTokenManager creates a TokenManager using secretBytes (minimum 32 bytes recommended).
 func NewTokenManager(secretBytes []byte, ttl time.Duration) (*TokenManager, error) {
 	if len(secretBytes) < 16 {
-		return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, "token signing secret must be at least 16 bytes", sonaerr.ErrInvalidInput)
+		return nil, qdberr.Wrap(qdberr.CodeInvalidInput, "token signing secret must be at least 16 bytes", qdberr.ErrInvalidInput)
 	}
 	if ttl <= 0 {
 		ttl = 24 * time.Hour
@@ -75,7 +75,7 @@ func (tm *TokenManager) Issue(subject, role string, allowedDBs []string) (string
 		ExpiresAt:        now.Add(tm.ttl).Unix(),
 	}
 
-	hdrBytes, _ := json.Marshal(map[string]string{"alg": "HS256", "typ": "SONA"})
+	hdrBytes, _ := json.Marshal(map[string]string{"alg": "HS256", "typ": "QUICKDB"})
 	payloadBytes, err := json.Marshal(claims)
 	if err != nil {
 		return "", TokenClaims{}, err
@@ -92,7 +92,7 @@ func (tm *TokenManager) Issue(subject, role string, allowedDBs []string) (string
 func (tm *TokenManager) Verify(token string) (TokenClaims, error) {
 	parts := strings.Split(strings.TrimSpace(token), ".")
 	if len(parts) != 3 {
-		return TokenClaims{}, sonaerr.Wrap(sonaerr.CodeUnauthorized, "malformed bearer token", sonaerr.ErrUnauthorized)
+		return TokenClaims{}, qdberr.Wrap(qdberr.CodeUnauthorized, "malformed bearer token", qdberr.ErrUnauthorized)
 	}
 
 	signingInput := parts[0] + "." + parts[1]
@@ -102,20 +102,20 @@ func (tm *TokenManager) Verify(token string) (TokenClaims, error) {
 
 	actualSig, err := base64.RawURLEncoding.DecodeString(parts[2])
 	if err != nil || !hmac.Equal(actualSig, expectedSig) {
-		return TokenClaims{}, sonaerr.Wrap(sonaerr.CodeUnauthorized, "invalid bearer token signature", sonaerr.ErrUnauthorized)
+		return TokenClaims{}, qdberr.Wrap(qdberr.CodeUnauthorized, "invalid bearer token signature", qdberr.ErrUnauthorized)
 	}
 
 	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
 	if err != nil {
-		return TokenClaims{}, sonaerr.Wrap(sonaerr.CodeUnauthorized, "corrupted token payload", sonaerr.ErrUnauthorized)
+		return TokenClaims{}, qdberr.Wrap(qdberr.CodeUnauthorized, "corrupted token payload", qdberr.ErrUnauthorized)
 	}
 
 	var claims TokenClaims
 	if err := json.Unmarshal(payload, &claims); err != nil {
-		return TokenClaims{}, sonaerr.Wrap(sonaerr.CodeUnauthorized, "invalid token claims", sonaerr.ErrUnauthorized)
+		return TokenClaims{}, qdberr.Wrap(qdberr.CodeUnauthorized, "invalid token claims", qdberr.ErrUnauthorized)
 	}
 	if time.Now().UTC().Unix() > claims.ExpiresAt {
-		return TokenClaims{}, sonaerr.Wrap(sonaerr.CodeUnauthorized, "bearer token expired", sonaerr.ErrUnauthorized)
+		return TokenClaims{}, qdberr.Wrap(qdberr.CodeUnauthorized, "bearer token expired", qdberr.ErrUnauthorized)
 	}
 	return claims, nil
 }

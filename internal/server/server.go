@@ -18,28 +18,28 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/auth"
-	"github.com/sonadb/sona-db/internal/cloud"
-	"github.com/sonadb/sona-db/internal/engine"
-	"github.com/sonadb/sona-db/internal/query"
-	"github.com/sonadb/sona-db/internal/replication"
-	"github.com/sonadb/sona-db/internal/schema"
-	"github.com/sonadb/sona-db/internal/security"
-	"github.com/sonadb/sona-db/internal/storage"
-	"github.com/sonadb/sona-db/internal/transaction"
-	"github.com/sonadb/sona-db/internal/wire"
-	"github.com/sonadb/sona-db/pkg/config"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
-	"github.com/sonadb/sona-db/pkg/protocol"
+	"github.com/quickdb/quick-db/internal/auth"
+	"github.com/quickdb/quick-db/internal/cloud"
+	"github.com/quickdb/quick-db/internal/engine"
+	"github.com/quickdb/quick-db/internal/query"
+	"github.com/quickdb/quick-db/internal/replication"
+	"github.com/quickdb/quick-db/internal/schema"
+	"github.com/quickdb/quick-db/internal/security"
+	"github.com/quickdb/quick-db/internal/storage"
+	"github.com/quickdb/quick-db/internal/transaction"
+	"github.com/quickdb/quick-db/internal/wire"
+	"github.com/quickdb/quick-db/pkg/config"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
+	"github.com/quickdb/quick-db/pkg/protocol"
 )
 
 const maxRequestBodyBytes = 10 << 20 // 10 MiB
 
 type ctxKey string
 
-const principalCtxKey ctxKey = "sona_principal"
+const principalCtxKey ctxKey = "quickdb_principal"
 
-// Server exposes the SONA DB Core Engine over an authenticated, rate-limited HTTP/JSON REST API.
+// Server exposes the QuickDB Core Engine over an authenticated, rate-limited HTTP/JSON REST API.
 type Server struct {
 	cfg         config.Config
 	engine      *engine.Engine
@@ -67,10 +67,10 @@ type Server struct {
 	metricSamples  []protocol.MetricSample
 }
 
-// New creates a configured SONA DB Server bound to the provided engine.
+// New creates a configured QuickDB Server bound to the provided engine.
 func New(cfg config.Config, eng *engine.Engine, logger *slog.Logger) (*Server, error) {
 	if eng == nil {
-		return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, "engine must not be nil", sonaerr.ErrInvalidInput)
+		return nil, qdberr.Wrap(qdberr.CodeInvalidInput, "engine must not be nil", qdberr.ErrInvalidInput)
 	}
 	if err := cfg.Validate(); err != nil {
 		return nil, err
@@ -89,7 +89,7 @@ func New(cfg config.Config, eng *engine.Engine, logger *slog.Logger) (*Server, e
 	}
 	auditLog, err := security.OpenAuditLogger(filepath.Join(cfg.DataDir, "logs", "audit.log"))
 	if err != nil {
-		return nil, sonaerr.Wrap(sonaerr.CodeInternal, "failed to open audit logger", err)
+		return nil, qdberr.Wrap(qdberr.CodeInternal, "failed to open audit logger", err)
 	}
 
 	repMgr := replication.NewManager(cfg.NodeRole, cfg.PrimaryURL, cfg.ReplicationInterval, eng)
@@ -201,7 +201,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/admin/backups", s.handleCreateBackup)
 	mux.HandleFunc("POST /api/v1/admin/backups/{id}/restore", s.handleRestoreBackup)
 
-	// SONA Cloud Control Plane Endpoints
+	// QuickDB Cloud Control Plane Endpoints
 	mux.HandleFunc("GET /api/v1/cloud/plans", s.handleCloudPlans)
 	mux.HandleFunc("POST /api/v1/cloud/register", s.handleCloudRegister)
 	mux.HandleFunc("GET /api/v1/cloud/orgs", s.handleListOrgs)
@@ -214,7 +214,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/cloud/orgs/{org}/invoices", s.handleListOrgInvoices)
 	mux.HandleFunc("POST /api/v1/cloud/orgs/{org}/invoices/generate", s.handleGenerateOrgInvoice)
 
-	// Embedded/Static SONA Studio UI fallback
+	// Embedded/Static QuickDB Studio UI fallback
 	mux.HandleFunc("GET /", s.handleStudioUI)
 
 	return s.recoverMiddleware(s.corsMiddleware(s.rateLimitMiddleware(s.loggingMiddleware(s.authMiddleware(mux)))))
@@ -224,7 +224,7 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) Start() error {
 	ln, err := net.Listen("tcp", s.cfg.Address())
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, fmt.Sprintf("failed to listen on %s", s.cfg.Address()), err)
+		return qdberr.Wrap(qdberr.CodeInternal, fmt.Sprintf("failed to listen on %s", s.cfg.Address()), err)
 	}
 	s.listener = ln
 	if s.repMgr != nil {
@@ -240,7 +240,7 @@ func (s *Server) Start() error {
 		}
 	}
 	tlsEnabled := s.cfg.TLSCertFile != "" && s.cfg.TLSKeyFile != ""
-	s.logger.Info("sona-server listening", "address", ln.Addr().String(), "tls", tlsEnabled, "auth", s.cfg.AuthEnabled)
+	s.logger.Info("quickdb-server listening", "address", ln.Addr().String(), "tls", tlsEnabled, "auth", s.cfg.AuthEnabled)
 
 	go func() {
 		var serveErr error
@@ -294,7 +294,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, protocol.HealthResponse{
 		Status:       "ok",
-		Engine:       "sona-core",
+		Engine:       "quickdb-core",
 		Version:      stats.Version,
 		UptimeSec:    stats.Uptime.Seconds(),
 		Databases:    stats.Databases,
@@ -357,7 +357,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	p, ok := principalFromContext(r.Context())
 	if !ok {
-		writeError(w, sonaerr.Wrap(sonaerr.CodeUnauthorized, "authentication required", sonaerr.ErrUnauthorized))
+		writeError(w, qdberr.Wrap(qdberr.CodeUnauthorized, "authentication required", qdberr.ErrUnauthorized))
 		return
 	}
 	writeJSON(w, http.StatusOK, p)
@@ -430,7 +430,7 @@ func (s *Server) resolvePrincipalOrDevAdmin(r *http.Request) (auth.Principal, er
 		return p, nil
 	}
 	if s.cfg.AuthEnabled {
-		return auth.Principal{}, sonaerr.Wrap(sonaerr.CodeUnauthorized, "authentication required", sonaerr.ErrUnauthorized)
+		return auth.Principal{}, qdberr.Wrap(qdberr.CodeUnauthorized, "authentication required", qdberr.ErrUnauthorized)
 	}
 	return auth.Principal{Subject: "anonymous", Role: auth.RoleAdmin, AllowedDatabases: []string{"*"}}, nil
 }
@@ -464,7 +464,7 @@ func (s *Server) handleCreateAPIKey(w http.ResponseWriter, r *http.Request) {
 	// Non-admins cannot mint keys with admin privileges or databases outside their own scope.
 	if p.Role != auth.RoleAdmin {
 		if role == auth.RoleAdmin || (p.Role == auth.RoleReadOnly && role != auth.RoleReadOnly) {
-			writeError(w, sonaerr.Wrap(sonaerr.CodeForbidden, "cannot create API key with higher privilege than caller", sonaerr.ErrForbidden))
+			writeError(w, qdberr.Wrap(qdberr.CodeForbidden, "cannot create API key with higher privilege than caller", qdberr.ErrForbidden))
 			return
 		}
 		for _, db := range req.AllowedDatabases {
@@ -664,7 +664,7 @@ func (s *Server) handleInsertRecord(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(bytes.TrimSpace(req.Value)) == 0 {
-		writeError(w, sonaerr.Wrap(sonaerr.CodeInvalidInput, "record value is required", sonaerr.ErrInvalidInput))
+		writeError(w, qdberr.Wrap(qdberr.CodeInvalidInput, "record value is required", qdberr.ErrInvalidInput))
 		return
 	}
 
@@ -712,7 +712,7 @@ func (s *Server) handleUpdateRecord(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(bytes.TrimSpace(req.Value)) == 0 {
-		writeError(w, sonaerr.Wrap(sonaerr.CodeInvalidInput, "record value is required", sonaerr.ErrInvalidInput))
+		writeError(w, qdberr.Wrap(qdberr.CodeInvalidInput, "record value is required", qdberr.ErrInvalidInput))
 		return
 	}
 
@@ -929,7 +929,7 @@ func (s *Server) handleRollbackTxn(w http.ResponseWriter, r *http.Request) {
 func (s *Server) resolveOwnedTxn(r *http.Request) (*transaction.Txn, error) {
 	id, err := strconv.ParseUint(r.PathValue("id"), 10, 64)
 	if err != nil {
-		return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, "invalid transaction id", sonaerr.ErrInvalidInput)
+		return nil, qdberr.Wrap(qdberr.CodeInvalidInput, "invalid transaction id", qdberr.ErrInvalidInput)
 	}
 	txn, err := s.engine.GetTxn(id)
 	if err != nil {
@@ -940,7 +940,7 @@ func (s *Server) resolveOwnedTxn(r *http.Request) (*transaction.Txn, error) {
 		owner := s.txnOwners[id]
 		s.txnMu.Unlock()
 		if owner != "" && owner != p.Subject {
-			return nil, sonaerr.Wrap(sonaerr.CodeForbidden, "transaction belongs to another user", sonaerr.ErrForbidden)
+			return nil, qdberr.Wrap(qdberr.CodeForbidden, "transaction belongs to another user", qdberr.ErrForbidden)
 		}
 	}
 	return txn, nil
@@ -954,7 +954,7 @@ func (s *Server) clearTxnOwner(id uint64) {
 
 func (s *Server) execAndWriteSQL(w http.ResponseWriter, r *http.Request, dbName, sqlText string, params []any, txn *transaction.Txn) {
 	if strings.TrimSpace(sqlText) == "" {
-		writeError(w, sonaerr.Wrap(sonaerr.CodeInvalidInput, "sql statement is required", sonaerr.ErrInvalidInput))
+		writeError(w, qdberr.Wrap(qdberr.CodeInvalidInput, "sql statement is required", qdberr.ErrInvalidInput))
 		return
 	}
 
@@ -1078,7 +1078,7 @@ func (s *Server) handleGetTableSchema(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if !foundKV {
-			writeError(w, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %s.%s not found", dbName, tableName), sonaerr.ErrTableNotFound))
+			writeError(w, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %s.%s not found", dbName, tableName), qdberr.ErrTableNotFound))
 			return
 		}
 		writeJSON(w, http.StatusOK, protocol.TableSchemaResponse{
@@ -1242,7 +1242,7 @@ func (s *Server) authorize(r *http.Request, database string, action auth.Action)
 	p, ok := principalFromContext(r.Context())
 	if !ok {
 		if s.cfg.AuthEnabled {
-			return sonaerr.Wrap(sonaerr.CodeUnauthorized, "authentication required", sonaerr.ErrUnauthorized)
+			return qdberr.Wrap(qdberr.CodeUnauthorized, "authentication required", qdberr.ErrUnauthorized)
 		}
 		return nil
 	}
@@ -1272,7 +1272,7 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 		if apiKey == "" && authHdr == "" {
 			if s.cfg.AuthEnabled {
 				s.auditLog(r, "anonymous", "auth.check", "", "denied", "missing credentials")
-				writeError(w, sonaerr.Wrap(sonaerr.CodeUnauthorized, "authentication credentials required", sonaerr.ErrUnauthorized))
+				writeError(w, qdberr.Wrap(qdberr.CodeUnauthorized, "authentication credentials required", qdberr.ErrUnauthorized))
 				return
 			}
 			next.ServeHTTP(w, r)
@@ -1284,13 +1284,13 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 		if apiKey != "" {
 			principal, err = s.authMgr.AuthenticateAPIKey(apiKey)
 			if err == nil && s.cfg.AuthEnabled && principal.Subject == "anonymous" {
-				err = sonaerr.Wrap(sonaerr.CodeUnauthorized, "anonymous dev API key is invalid when auth is enabled", sonaerr.ErrUnauthorized)
+				err = qdberr.Wrap(qdberr.CodeUnauthorized, "anonymous dev API key is invalid when auth is enabled", qdberr.ErrUnauthorized)
 			}
 		} else if strings.HasPrefix(strings.ToLower(authHdr), "bearer ") {
 			token := strings.TrimSpace(authHdr[7:])
 			principal, err = s.authMgr.AuthenticateToken(token)
 		} else {
-			err = sonaerr.Wrap(sonaerr.CodeUnauthorized, "unsupported Authorization scheme", sonaerr.ErrUnauthorized)
+			err = qdberr.Wrap(qdberr.CodeUnauthorized, "unsupported Authorization scheme", qdberr.ErrUnauthorized)
 		}
 
 		if err != nil {
@@ -1311,7 +1311,7 @@ func (s *Server) rateLimitMiddleware(next http.Handler) http.Handler {
 			ip = r.RemoteAddr
 		}
 		if !s.rateLimiter.Allow(ip) {
-			writeError(w, sonaerr.Wrap(sonaerr.CodeRateLimited, "rate limit exceeded", sonaerr.ErrRateLimited))
+			writeError(w, qdberr.Wrap(qdberr.CodeRateLimited, "rate limit exceeded", qdberr.ErrRateLimited))
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -1381,10 +1381,10 @@ func decodeJSONBody(w http.ResponseWriter, r *http.Request, dst any) error {
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("invalid JSON request body: %v", err), sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("invalid JSON request body: %v", err), qdberr.ErrInvalidInput)
 	}
 	if dec.More() {
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, "request body must contain a single JSON object", sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, "request body must contain a single JSON object", qdberr.ErrInvalidInput)
 	}
 	return nil
 }
@@ -1396,20 +1396,20 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 }
 
 func writeError(w http.ResponseWriter, err error) {
-	code := sonaerr.CodeOf(err)
+	code := qdberr.CodeOf(err)
 	status := http.StatusInternalServerError
 	switch code {
-	case sonaerr.CodeInvalidInput:
+	case qdberr.CodeInvalidInput:
 		status = http.StatusBadRequest
-	case sonaerr.CodeUnauthorized:
+	case qdberr.CodeUnauthorized:
 		status = http.StatusUnauthorized
-	case sonaerr.CodeForbidden, sonaerr.CodeQuotaExceeded, sonaerr.CodeReadOnly:
+	case qdberr.CodeForbidden, qdberr.CodeQuotaExceeded, qdberr.CodeReadOnly:
 		status = http.StatusForbidden
-	case sonaerr.CodeNotFound:
+	case qdberr.CodeNotFound:
 		status = http.StatusNotFound
-	case sonaerr.CodeAlreadyExists, sonaerr.CodeDeadlock, sonaerr.CodeTxnClosed:
+	case qdberr.CodeAlreadyExists, qdberr.CodeDeadlock, qdberr.CodeTxnClosed:
 		status = http.StatusConflict
-	case sonaerr.CodeRateLimited:
+	case qdberr.CodeRateLimited:
 		status = http.StatusTooManyRequests
 	}
 
@@ -1464,7 +1464,7 @@ func (s *Server) recoverMiddleware(next http.Handler) http.Handler {
 		defer func() {
 			if rec := recover(); rec != nil {
 				s.logger.Error("panic recovered", "panic", rec, "stack", string(debug.Stack()))
-				writeError(w, sonaerr.New(sonaerr.CodeInternal, "internal server error"))
+				writeError(w, qdberr.New(qdberr.CodeInternal, "internal server error"))
 			}
 		}()
 		next.ServeHTTP(w, r)

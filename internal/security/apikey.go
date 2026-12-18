@@ -9,17 +9,17 @@ import (
 	"fmt"
 	"strings"
 
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
-const apiKeyPrefix = "sona_live_"
+const apiKeyPrefix = "quickdb_live_"
 
 // GenerateAPIKey creates a high-entropy API key, returning (plaintextKey, keyPrefix, sha256HexHash, error).
 // The plaintext key is shown once at creation and must never be persisted.
 func GenerateAPIKey() (string, string, string, error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
-		return "", "", "", sonaerr.Wrap(sonaerr.CodeInternal, "failed to generate API key entropy", err)
+		return "", "", "", qdberr.Wrap(qdberr.CodeInternal, "failed to generate API key entropy", err)
 	}
 	secret := base64.RawURLEncoding.EncodeToString(raw)
 	plaintext := apiKeyPrefix + secret
@@ -49,7 +49,7 @@ func VerifyAPIKey(plaintext, expectedHexHash string) bool {
 func GenerateID(prefix string, byteLen int) (string, error) {
 	buf := make([]byte, byteLen)
 	if _, err := rand.Read(buf); err != nil {
-		return "", sonaerr.Wrap(sonaerr.CodeInternal, "failed to generate identifier", err)
+		return "", qdberr.Wrap(qdberr.CodeInternal, "failed to generate identifier", err)
 	}
 	return fmt.Sprintf("%s_%s", prefix, hex.EncodeToString(buf)), nil
 }

@@ -42,7 +42,7 @@ export class StudioApiError extends Error {
   }
 }
 
-export class SonaStudioClient {
+export class QuickStudioClient {
   private baseUrl: string;
   private token: string;
   private apiKey: string;

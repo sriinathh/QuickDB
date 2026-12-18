@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/crypto/argon2"
 
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 // Argon2idParams configures Argon2id key derivation cost parameters.
@@ -37,7 +37,7 @@ func DefaultArgon2idParams() Argon2idParams {
 // returning a PHC-encoded hash string.
 func HashPassword(password string, params Argon2idParams) (string, error) {
 	if len(password) < 8 {
-		return "", sonaerr.Wrap(sonaerr.CodeInvalidInput, "password must be at least 8 characters", sonaerr.ErrInvalidInput)
+		return "", qdberr.Wrap(qdberr.CodeInvalidInput, "password must be at least 8 characters", qdberr.ErrInvalidInput)
 	}
 	if params.SaltLength == 0 {
 		params.SaltLength = 16
@@ -57,7 +57,7 @@ func HashPassword(password string, params Argon2idParams) (string, error) {
 
 	salt := make([]byte, params.SaltLength)
 	if _, err := rand.Read(salt); err != nil {
-		return "", sonaerr.Wrap(sonaerr.CodeInternal, "failed to generate password salt", err)
+		return "", qdberr.Wrap(qdberr.CodeInternal, "failed to generate password salt", err)
 	}
 
 	hash := argon2.IDKey([]byte(password), salt, params.Iterations, params.MemoryKB, params.Parallelism, params.KeyLength)
@@ -72,12 +72,12 @@ func HashPassword(password string, params Argon2idParams) (string, error) {
 func VerifyPassword(password, encodedHash string) (bool, error) {
 	parts := strings.Split(encodedHash, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" {
-		return false, sonaerr.Wrap(sonaerr.CodeInvalidInput, "invalid Argon2id hash format", sonaerr.ErrInvalidInput)
+		return false, qdberr.Wrap(qdberr.CodeInvalidInput, "invalid Argon2id hash format", qdberr.ErrInvalidInput)
 	}
 
 	var version int
 	if _, err := fmt.Sscanf(parts[2], "v=%d", &version); err != nil || version != argon2.Version {
-		return false, sonaerr.Wrap(sonaerr.CodeInvalidInput, "unsupported Argon2id version", sonaerr.ErrInvalidInput)
+		return false, qdberr.Wrap(qdberr.CodeInvalidInput, "unsupported Argon2id version", qdberr.ErrInvalidInput)
 	}
 
 	var mem uint32
@@ -86,11 +86,11 @@ func VerifyPassword(password, encodedHash string) (bool, error) {
 	for _, kv := range strings.Split(parts[3], ",") {
 		pair := strings.SplitN(kv, "=", 2)
 		if len(pair) != 2 {
-			return false, sonaerr.Wrap(sonaerr.CodeInvalidInput, "invalid Argon2id parameter string", sonaerr.ErrInvalidInput)
+			return false, qdberr.Wrap(qdberr.CodeInvalidInput, "invalid Argon2id parameter string", qdberr.ErrInvalidInput)
 		}
 		v, err := strconv.ParseUint(pair[1], 10, 32)
 		if err != nil {
-			return false, sonaerr.Wrap(sonaerr.CodeInvalidInput, "invalid Argon2id parameter value", sonaerr.ErrInvalidInput)
+			return false, qdberr.Wrap(qdberr.CodeInvalidInput, "invalid Argon2id parameter value", qdberr.ErrInvalidInput)
 		}
 		switch pair[0] {
 		case "m":
@@ -104,11 +104,11 @@ func VerifyPassword(password, encodedHash string) (bool, error) {
 
 	salt, err := base64.RawStdEncoding.DecodeString(parts[4])
 	if err != nil {
-		return false, sonaerr.Wrap(sonaerr.CodeInvalidInput, "invalid Argon2id salt", sonaerr.ErrInvalidInput)
+		return false, qdberr.Wrap(qdberr.CodeInvalidInput, "invalid Argon2id salt", qdberr.ErrInvalidInput)
 	}
 	expectedHash, err := base64.RawStdEncoding.DecodeString(parts[5])
 	if err != nil {
-		return false, sonaerr.Wrap(sonaerr.CodeInvalidInput, "invalid Argon2id digest", sonaerr.ErrInvalidInput)
+		return false, qdberr.Wrap(qdberr.CodeInvalidInput, "invalid Argon2id digest", qdberr.ErrInvalidInput)
 	}
 
 	computed := argon2.IDKey([]byte(password), salt, iter, mem, par, uint32(len(expectedHash)))

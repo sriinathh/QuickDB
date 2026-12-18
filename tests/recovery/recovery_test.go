@@ -4,10 +4,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/sonadb/sona-db/internal/engine"
-	"github.com/sonadb/sona-db/internal/wal"
-	"github.com/sonadb/sona-db/pkg/config"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/engine"
+	"github.com/quickdb/quick-db/internal/wal"
+	"github.com/quickdb/quick-db/pkg/config"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 func TestCrashRecoveryReplaysUnflushedWALEntries(t *testing.T) {
@@ -33,7 +33,7 @@ func TestCrashRecoveryReplaysUnflushedWALEntries(t *testing.T) {
 	}
 
 	// Step 2: Simulate crash after WAL fsync but before .sdb/catalog updates by appending directly to WAL.
-	walPath := filepath.Join(cfg.DataDir, "wal", "sona.wal")
+	walPath := filepath.Join(cfg.DataDir, "wal", "quickdb.wal")
 	w, err := wal.Open(walPath, true)
 	if err != nil {
 		t.Fatalf("open wal directly: %v", err)
@@ -88,7 +88,7 @@ func TestCrashRecoveryReplaysUnflushedWALEntries(t *testing.T) {
 		t.Fatalf("expected 4 replayed WAL entries, got %+v", stats.RecoveryStats)
 	}
 
-	if _, err := eng2.Get("billing", "invoices", "inv-1"); !sonaerr.Is(err, sonaerr.ErrKeyNotFound) {
+	if _, err := eng2.Get("billing", "invoices", "inv-1"); !qdberr.Is(err, qdberr.ErrKeyNotFound) {
 		t.Fatalf("expected inv-1 to be deleted during recovery, got %v", err)
 	}
 	inv2, err := eng2.Get("billing", "invoices", "inv-2")
@@ -127,7 +127,7 @@ func TestCrashRecoveryIgnoresOldTableEntriesAfterDropAndRecreate(t *testing.T) {
 	_ = eng.Close()
 
 	// Append a WAL-only write for the recreated table.
-	w, err := wal.Open(filepath.Join(cfg.DataDir, "wal", "sona.wal"), true)
+	w, err := wal.Open(filepath.Join(cfg.DataDir, "wal", "quickdb.wal"), true)
 	if err != nil {
 		t.Fatalf("open wal: %v", err)
 	}
@@ -149,7 +149,7 @@ func TestCrashRecoveryIgnoresOldTableEntriesAfterDropAndRecreate(t *testing.T) {
 	defer eng2.Close()
 
 	// Stale key from dropped table incarnation must NOT resurrect.
-	if _, err := eng2.Get("app", "sessions", "stale-key"); !sonaerr.Is(err, sonaerr.ErrKeyNotFound) {
+	if _, err := eng2.Get("app", "sessions", "stale-key"); !qdberr.Is(err, qdberr.ErrKeyNotFound) {
 		t.Fatalf("stale-key resurrected unexpectedly: %v", err)
 	}
 	fresh, err := eng2.Get("app", "sessions", "fresh-key")

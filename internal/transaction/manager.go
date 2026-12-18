@@ -8,8 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/schema"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/schema"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 // IsolationLevel defines transaction locking and visibility behavior.
@@ -31,7 +31,7 @@ func ParseIsolationLevel(raw string) (IsolationLevel, error) {
 	case IsolationReadCommitted, IsolationRepeatableRead, IsolationSerializable:
 		return IsolationLevel(norm), nil
 	default:
-		return "", sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unsupported isolation level %q", raw), sonaerr.ErrInvalidInput)
+		return "", qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unsupported isolation level %q", raw), qdberr.ErrInvalidInput)
 	}
 }
 
@@ -126,7 +126,7 @@ func (m *Manager) Get(id uint64) (*Txn, error) {
 	txn, ok := m.txns[id]
 	m.mu.RUnlock()
 	if !ok {
-		return nil, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("transaction %d not found", id), sonaerr.ErrNotFound)
+		return nil, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("transaction %d not found", id), qdberr.ErrNotFound)
 	}
 	return txn, nil
 }
@@ -178,7 +178,7 @@ func (m *Manager) Commit(txn *Txn, applier func(ops []StagedOp) error) error {
 	if txn.State != StateActive {
 		state := txn.State
 		txn.mu.Unlock()
-		return sonaerr.Wrap(sonaerr.CodeTxnClosed, fmt.Sprintf("cannot commit transaction %d in state %s", txn.ID, state), sonaerr.ErrTxnClosed)
+		return qdberr.Wrap(qdberr.CodeTxnClosed, fmt.Sprintf("cannot commit transaction %d in state %s", txn.ID, state), qdberr.ErrTxnClosed)
 	}
 	ops := make([]StagedOp, 0, len(txn.writeList))
 	for _, k := range txn.writeList {
@@ -212,7 +212,7 @@ func (m *Manager) Rollback(txn *Txn) error {
 	if txn.State != StateActive {
 		state := txn.State
 		txn.mu.Unlock()
-		return sonaerr.Wrap(sonaerr.CodeTxnClosed, fmt.Sprintf("cannot rollback transaction %d in state %s", txn.ID, state), sonaerr.ErrTxnClosed)
+		return qdberr.Wrap(qdberr.CodeTxnClosed, fmt.Sprintf("cannot rollback transaction %d in state %s", txn.ID, state), qdberr.ErrTxnClosed)
 	}
 	txn.State = StateAborted
 	txn.writeList = nil
@@ -231,7 +231,7 @@ func (t *Txn) StagePut(db, table, key string, value []byte, row schema.Row, hasR
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.State != StateActive {
-		return sonaerr.Wrap(sonaerr.CodeTxnClosed, fmt.Sprintf("transaction %d is %s", t.ID, t.State), sonaerr.ErrTxnClosed)
+		return qdberr.Wrap(qdberr.CodeTxnClosed, fmt.Sprintf("transaction %d is %s", t.ID, t.State), qdberr.ErrTxnClosed)
 	}
 	rk := ResourceKey(db, table, key)
 	if _, exists := t.writeMap[rk]; !exists {
@@ -256,7 +256,7 @@ func (t *Txn) StageDelete(db, table, key string, oldRow schema.Row) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.State != StateActive {
-		return sonaerr.Wrap(sonaerr.CodeTxnClosed, fmt.Sprintf("transaction %d is %s", t.ID, t.State), sonaerr.ErrTxnClosed)
+		return qdberr.Wrap(qdberr.CodeTxnClosed, fmt.Sprintf("transaction %d is %s", t.ID, t.State), qdberr.ErrTxnClosed)
 	}
 	rk := ResourceKey(db, table, key)
 	if _, exists := t.writeMap[rk]; !exists {
@@ -304,7 +304,7 @@ func (t *Txn) ensureActive() error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.State != StateActive {
-		return sonaerr.Wrap(sonaerr.CodeTxnClosed, fmt.Sprintf("transaction %d is %s", t.ID, t.State), sonaerr.ErrTxnClosed)
+		return qdberr.Wrap(qdberr.CodeTxnClosed, fmt.Sprintf("transaction %d is %s", t.ID, t.State), qdberr.ErrTxnClosed)
 	}
 	return nil
 }

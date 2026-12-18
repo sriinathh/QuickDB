@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/schema"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/schema"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 // ExecuteWithParams parses a parameterized SQL query, binds positional parameters ($1..$N or ?), and executes it.
@@ -155,7 +155,7 @@ func bindExprParams(expr Expr, params []schema.Value) (Expr, error) {
 	switch e := expr.(type) {
 	case ParamExpr:
 		if e.Index <= 0 || e.Index > len(params) {
-			return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("missing parameter $%d", e.Index), sonaerr.ErrInvalidInput)
+			return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("missing parameter $%d", e.Index), qdberr.ErrInvalidInput)
 		}
 		return LiteralExpr{Value: params[e.Index-1]}, nil
 	case UnaryExpr:
@@ -242,12 +242,12 @@ func validateForeignKeyDefs(backend Backend, dbName string, ts schema.TableSchem
 		} else {
 			found, ok := backend.GetTableSchema(dbName, fk.RefTable)
 			if !ok {
-				return sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("foreign key references unknown table %q", fk.RefTable), sonaerr.ErrInvalidInput)
+				return qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("foreign key references unknown table %q", fk.RefTable), qdberr.ErrInvalidInput)
 			}
 			refTS = found
 		}
 		if _, ok := refTS.Column(fk.RefColumn); !ok {
-			return sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("foreign key references unknown column %q.%q", fk.RefTable, fk.RefColumn), sonaerr.ErrInvalidInput)
+			return qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("foreign key references unknown column %q.%q", fk.RefTable, fk.RefColumn), qdberr.ErrInvalidInput)
 		}
 	}
 	return nil
@@ -264,10 +264,10 @@ func validateRowForeignKeys(backend Backend, dbName string, ts schema.TableSchem
 			return err
 		}
 		if !exists {
-			return sonaerr.Wrap(
-				sonaerr.CodeInvalidInput,
+			return qdberr.Wrap(
+				qdberr.CodeInvalidInput,
 				fmt.Sprintf("foreign key constraint failed: %s(%s)=%s not found in %s(%s)", ts.Table, fk.Column, val.String(), fk.RefTable, fk.RefColumn),
-				sonaerr.ErrInvalidInput,
+				qdberr.ErrInvalidInput,
 			)
 		}
 	}
@@ -301,10 +301,10 @@ func ensureNoChildForeignKeyReferences(backend Backend, dbName, parentTable stri
 				return err
 			}
 			if referenced {
-				return sonaerr.Wrap(
-					sonaerr.CodeInvalidInput,
+				return qdberr.Wrap(
+					qdberr.CodeInvalidInput,
 					fmt.Sprintf("foreign key constraint violation: %s(%s) still references %s(%s)=%s", childTS.Table, fk.Column, parentTable, fk.RefColumn, parentVal.String()),
-					sonaerr.ErrInvalidInput,
+					qdberr.ErrInvalidInput,
 				)
 			}
 		}
@@ -340,10 +340,10 @@ func ensureNoChildForeignKeyReferencesOnUpdate(backend Backend, dbName string, t
 				return err
 			}
 			if referenced {
-				return sonaerr.Wrap(
-					sonaerr.CodeInvalidInput,
+				return qdberr.Wrap(
+					qdberr.CodeInvalidInput,
 					fmt.Sprintf("foreign key constraint violation: cannot change %s.%s=%s while referenced by %s(%s)", ts.Table, fk.RefColumn, oldVal.String(), childTS.Table, fk.Column),
-					sonaerr.ErrInvalidInput,
+					qdberr.ErrInvalidInput,
 				)
 			}
 		}
@@ -415,7 +415,7 @@ func execJoinedSelect(backend Backend, dbName string, leftSchema schema.TableSch
 	for _, j := range s.Joins {
 		rightSchema, ok := backend.GetTableSchema(dbName, j.Table)
 		if !ok {
-			return Result{}, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, j.Table), sonaerr.ErrTableNotFound)
+			return Result{}, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("table %q.%q not found", dbName, j.Table), qdberr.ErrTableNotFound)
 		}
 		rightRows, err := backend.ScanTableRows(dbName, j.Table)
 		if err != nil {
@@ -599,7 +599,7 @@ func expandJoinedSelectItems(tables []joinedTableInfo, items []SelectItem) ([]st
 					}
 				}
 				if !matched {
-					return nil, nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unknown table or alias %q in SELECT *", star.Table), sonaerr.ErrInvalidInput)
+					return nil, nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unknown table or alias %q in SELECT *", star.Table), qdberr.ErrInvalidInput)
 				}
 				continue
 			}
@@ -627,7 +627,7 @@ func execGroupedJoinedSelect(tables []joinedTableInfo, s SelectStmt, rows []RowE
 	for i, g := range s.GroupBy {
 		resolved, ok := resolveJoinedGroupColumn(tables, g)
 		if !ok {
-			return Result{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unknown GROUP BY column %q", g), sonaerr.ErrInvalidInput)
+			return Result{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unknown GROUP BY column %q", g), qdberr.ErrInvalidInput)
 		}
 		groupKeys[i] = resolved
 	}

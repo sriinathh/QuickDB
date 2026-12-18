@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-// Code identifies a machine-readable SONA DB error category.
+// Code identifies a machine-readable QuickDB error category.
 type Code string
 
 const (
@@ -45,35 +45,35 @@ var (
 	ErrKeyNotFound      = fmt.Errorf("record key %w", ErrNotFound)
 )
 
-// SonaError represents a structured domain error with an error code and optional cause.
-type SonaError struct {
+// QuickDBError represents a structured domain error with an error code and optional cause.
+type QuickDBError struct {
 	Code    Code
 	Message string
 	Cause   error
 }
 
-func (e *SonaError) Error() string {
+func (e *QuickDBError) Error() string {
 	if e.Cause != nil {
 		return fmt.Sprintf("%s: %s: %v", e.Code, e.Message, e.Cause)
 	}
 	return fmt.Sprintf("%s: %s", e.Code, e.Message)
 }
 
-func (e *SonaError) Unwrap() error {
+func (e *QuickDBError) Unwrap() error {
 	return e.Cause
 }
 
-// New creates a SonaError without an underlying cause.
-func New(code Code, message string) *SonaError {
-	return &SonaError{
+// New creates a QuickDBError without an underlying cause.
+func New(code Code, message string) *QuickDBError {
+	return &QuickDBError{
 		Code:    code,
 		Message: message,
 	}
 }
 
-// Wrap creates a SonaError wrapping an existing cause error.
-func Wrap(code Code, message string, cause error) *SonaError {
-	return &SonaError{
+// Wrap creates a QuickDBError wrapping an existing cause error.
+func Wrap(code Code, message string, cause error) *QuickDBError {
+	return &QuickDBError{
 		Code:    code,
 		Message: message,
 		Cause:   cause,
@@ -85,7 +85,7 @@ func CodeOf(err error) Code {
 	if err == nil {
 		return ""
 	}
-	var se *SonaError
+	var se *QuickDBError
 	if errors.As(err, &se) {
 		return se.Code
 	}

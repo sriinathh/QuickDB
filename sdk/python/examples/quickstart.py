@@ -1,8 +1,8 @@
-from sonadb import SonaClient
+from quickdb import QuickClient
 
 
 def main() -> None:
-    client = SonaClient(base_url="http://127.0.0.1:7070", timeout=10.0)
+    client = QuickClient(base_url="http://127.0.0.1:7070", timeout=10.0)
     print("Health:", client.health())
 
     try:

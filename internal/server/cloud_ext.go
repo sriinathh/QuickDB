@@ -4,10 +4,10 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/sonadb/sona-db/internal/auth"
-	"github.com/sonadb/sona-db/internal/cloud"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
-	"github.com/sonadb/sona-db/pkg/protocol"
+	"github.com/quickdb/quick-db/internal/auth"
+	"github.com/quickdb/quick-db/internal/cloud"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
+	"github.com/quickdb/quick-db/pkg/protocol"
 )
 
 type cloudRegisterRequest struct {
@@ -27,7 +27,7 @@ type updateSubscriptionRequest struct {
 	PlanID string `json:"plan_id"`
 }
 
-// CloudManager returns the server's SONA Cloud multi-tenant control plane manager.
+// CloudManager returns the server's QuickDB Cloud multi-tenant control plane manager.
 func (s *Server) CloudManager() *cloud.Manager {
 	return s.cloudMgr
 }
@@ -81,7 +81,7 @@ func (s *Server) cloudActor(r *http.Request) (string, bool, error) {
 	p, ok := principalFromContext(r.Context())
 	if !ok {
 		if s.cfg.AuthEnabled {
-			return "", false, sonaerr.Wrap(sonaerr.CodeUnauthorized, "authentication required", sonaerr.ErrUnauthorized)
+			return "", false, qdberr.Wrap(qdberr.CodeUnauthorized, "authentication required", qdberr.ErrUnauthorized)
 		}
 		return "local-dev", true, nil
 	}
@@ -240,7 +240,7 @@ func (s *Server) handleDropOrgDatabase(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !owned {
-		writeError(w, sonaerr.Wrap(sonaerr.CodeNotFound, "database does not belong to organization", sonaerr.ErrDatabaseNotFound))
+		writeError(w, qdberr.Wrap(qdberr.CodeNotFound, "database does not belong to organization", qdberr.ErrDatabaseNotFound))
 		return
 	}
 

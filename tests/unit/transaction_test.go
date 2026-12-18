@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/engine"
-	"github.com/sonadb/sona-db/internal/transaction"
-	"github.com/sonadb/sona-db/pkg/config"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/engine"
+	"github.com/quickdb/quick-db/internal/transaction"
+	"github.com/quickdb/quick-db/pkg/config"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 func TestTransactionCommitRollbackIsolationAndReadYourOwnWrites(t *testing.T) {
@@ -126,7 +126,7 @@ func TestTransactionDeadlockDetection(t *testing.T) {
 
 	// t2 requesting k1 creates cycle t1 -> t2 -> t1; wait-for graph must detect immediately!
 	err2 := eng.TxnPut(t2, "dl", "kv", "k1", []byte(`"t2-wait"`))
-	if !sonaerr.Is(err2, sonaerr.ErrDeadlock) {
+	if !qdberr.Is(err2, qdberr.ErrDeadlock) {
 		t.Fatalf("expected ErrDeadlock on cycle, got %v", err2)
 	}
 	_ = eng.RollbackTxn(t2)

@@ -3,13 +3,13 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "sona-db"
+name = "quickdb"
 version = "0.4.0"
-description = "Official Python SDK for SONA DB"
+description = "Official Python SDK for QuickDB"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "Apache-2.0"}
 dependencies = []
 
 [tool.setuptools.packages.find]
-include = ["sonadb*"]
+include = ["quickdb*"]

@@ -4,10 +4,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/sonadb/sona-db/internal/engine"
-	"github.com/sonadb/sona-db/internal/wal"
-	"github.com/sonadb/sona-db/pkg/config"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/engine"
+	"github.com/quickdb/quick-db/internal/wal"
+	"github.com/quickdb/quick-db/pkg/config"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 func TestCrashRecoveryReplaysCommittedTxnsAndIgnoresUncommittedTxns(t *testing.T) {
@@ -27,7 +27,7 @@ func TestCrashRecoveryReplaysCommittedTxnsAndIgnoresUncommittedTxns(t *testing.T
 	_ = eng.Close()
 
 	// Append WAL entries for a committed txn (TxnID=101) and an uncommitted txn (TxnID=102).
-	walPath := filepath.Join(cfg.DataDir, "wal", "sona.wal")
+	walPath := filepath.Join(cfg.DataDir, "wal", "quickdb.wal")
 	w, err := wal.Open(walPath, true)
 	if err != nil {
 		t.Fatalf("open wal: %v", err)
@@ -54,7 +54,7 @@ func TestCrashRecoveryReplaysCommittedTxnsAndIgnoresUncommittedTxns(t *testing.T
 	if err != nil || string(okRec.Value) != `{"status":"committed"}` {
 		t.Fatalf("expected committed txn record recovered, got %+v (err=%v)", okRec, err)
 	}
-	if _, err := eng2.Get("payments", "txns", "t-dirty"); !sonaerr.Is(err, sonaerr.ErrKeyNotFound) {
+	if _, err := eng2.Get("payments", "txns", "t-dirty"); !qdberr.Is(err, qdberr.ErrKeyNotFound) {
 		t.Fatalf("uncommitted txn record must NOT be recovered, got %v", err)
 	}
 }

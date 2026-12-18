@@ -5,10 +5,10 @@ import (
 	"strings"
 	"unicode"
 
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
-// TokenType identifies lexical token categories in SONA SQL.
+// TokenType identifies lexical token categories in QuickDB SQL.
 type TokenType int
 
 const (
@@ -86,7 +86,7 @@ func Tokenize(input string) ([]Token, error) {
 				i++
 			}
 			if !closed {
-				return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unterminated block comment at position %d", start), sonaerr.ErrInvalidInput)
+				return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unterminated block comment at position %d", start), qdberr.ErrInvalidInput)
 			}
 			continue
 		}
@@ -112,7 +112,7 @@ func Tokenize(input string) ([]Token, error) {
 				i++
 			}
 			if !closed {
-				return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unterminated string literal at position %d", start), sonaerr.ErrInvalidInput)
+				return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unterminated string literal at position %d", start), qdberr.ErrInvalidInput)
 			}
 			tokens = append(tokens, Token{Type: TokenString, Literal: sb.String(), Pos: start})
 			continue
@@ -140,7 +140,7 @@ func Tokenize(input string) ([]Token, error) {
 				i++
 			}
 			if !closed {
-				return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unterminated quoted identifier at position %d", start), sonaerr.ErrInvalidInput)
+				return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unterminated quoted identifier at position %d", start), qdberr.ErrInvalidInput)
 			}
 			tokens = append(tokens, Token{Type: TokenIdent, Literal: sb.String(), Pos: start})
 			continue
@@ -186,7 +186,7 @@ func Tokenize(input string) ([]Token, error) {
 				i += 2
 				continue
 			}
-			return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unexpected character '!' at position %d", i), sonaerr.ErrInvalidInput)
+			return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unexpected character '!' at position %d", i), qdberr.ErrInvalidInput)
 		case '<':
 			if i+1 < n && input[i+1] == '=' {
 				tokens = append(tokens, Token{Type: TokenOperator, Literal: "<=", Pos: i})
@@ -246,7 +246,7 @@ func Tokenize(input string) ([]Token, error) {
 				i++
 			}
 			if i == numStart {
-				return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("expected parameter index after '$' at position %d", start), sonaerr.ErrInvalidInput)
+				return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("expected parameter index after '$' at position %d", start), qdberr.ErrInvalidInput)
 			}
 			tokens = append(tokens, Token{Type: TokenParam, Literal: input[numStart:i], Pos: start})
 			continue
@@ -274,7 +274,7 @@ func Tokenize(input string) ([]Token, error) {
 			continue
 		}
 
-		return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unexpected character %q at position %d", ch, i), sonaerr.ErrInvalidInput)
+		return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unexpected character %q at position %d", ch, i), qdberr.ErrInvalidInput)
 	}
 
 	tokens = append(tokens, Token{Type: TokenEOF, Pos: n})

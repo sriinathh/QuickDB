@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 const (
@@ -22,13 +22,13 @@ const (
 	DefaultTokenTTL           = 24 * time.Hour
 )
 
-// Config holds runtime settings for the SONA DB core engine, transactions, security, and HTTP server.
+// Config holds runtime settings for the QuickDB core engine, transactions, security, and HTTP server.
 type Config struct {
 	DataDir            string
 	Host               string
 	Port               int
 	WirePort           int // Native SWP1 TCP wire protocol port (0 disables)
-	StudioDir          string // Optional path to compiled SONA Studio dist assets (defaults to dashboard/dist if present)
+	StudioDir          string // Optional path to compiled QuickDB Studio dist assets (defaults to dashboard/dist if present)
 	SyncOnWrite        bool
 	BufferPoolCapacity int
 	ShutdownTimeout    time.Duration
@@ -74,22 +74,22 @@ func DefaultConfig() Config {
 // Validate checks configuration invariants and returns a structured error on invalid values.
 func (c Config) Validate() error {
 	if strings.TrimSpace(c.DataDir) == "" {
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, "data directory must not be empty", sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, "data directory must not be empty", qdberr.ErrInvalidInput)
 	}
 	if c.Port < 0 || c.Port > 65535 {
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("invalid port %d", c.Port), sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("invalid port %d", c.Port), qdberr.ErrInvalidInput)
 	}
 	if c.WirePort < 0 || c.WirePort > 65535 {
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("invalid wire port %d", c.WirePort), sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("invalid wire port %d", c.WirePort), qdberr.ErrInvalidInput)
 	}
 	if c.BufferPoolCapacity < 0 {
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, "buffer pool capacity must be non-negative", sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, "buffer pool capacity must be non-negative", qdberr.ErrInvalidInput)
 	}
 	if c.ShutdownTimeout < 0 || c.ReadTimeout < 0 || c.WriteTimeout < 0 || c.LockTimeout < 0 {
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, "timeouts must be non-negative", sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, "timeouts must be non-negative", qdberr.ErrInvalidInput)
 	}
 	if (c.TLSCertFile == "") != (c.TLSKeyFile == "") {
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, "both TLSCertFile and TLSKeyFile must be specified together", sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, "both TLSCertFile and TLSKeyFile must be specified together", qdberr.ErrInvalidInput)
 	}
 	return nil
 }

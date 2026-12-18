@@ -1,5 +1,5 @@
-export { SonaClient, SonaTransaction } from "./client.ts";
-export { SonaError, SonaTimeoutError } from "./errors.ts";
+export { QuickClient, QuickTransaction } from "./client.ts";
+export { QuickError, QuickTimeoutError } from "./errors.ts";
 export type {
   DatabaseInfo,
   HealthResponse,
@@ -8,8 +8,8 @@ export type {
   PreparedStatementInfo,
   QueryResult,
   ReplicationStatus,
-  SonaClientConfig,
-  SonaRecord,
+  QuickClientConfig,
+  QuickRecord,
   TableInfo,
   TransactionInfo,
 } from "./types.ts";

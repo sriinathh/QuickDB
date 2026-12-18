@@ -5,10 +5,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from sonadb import SonaClient, SonaError, SonaTimeoutError
+from quickdb import QuickClient, QuickError, QuickTimeoutError
 
 
-class SonaPythonSDKTests(unittest.TestCase):
+class QuickPythonSDKTests(unittest.TestCase):
     def test_auth_crud_sql_and_transactions(self) -> None:
         store = {}
         seen_headers = []
@@ -102,7 +102,7 @@ class SonaPythonSDKTests(unittest.TestCase):
                 }).encode("utf-8")
             return 404, b'{"error":{"code":"NOT_FOUND","message":"not found"}}'
 
-        client = SonaClient(base_url="http://127.0.0.1:7070", timeout=5.0, transport=transport)
+        client = QuickClient(base_url="http://127.0.0.1:7070", timeout=5.0, transport=transport)
         login = client.login("pyuser", "Secret#123")
         self.assertEqual(login.token, "py_tok_123")
 
@@ -113,7 +113,7 @@ class SonaPythonSDKTests(unittest.TestCase):
         self.assertEqual(rec.value["name"], "Ada Lovelace")
 
         client.delete("users", "u1")
-        with self.assertRaises(SonaError) as ctx:
+        with self.assertRaises(QuickError) as ctx:
             client.get("users", "u1")
         self.assertEqual(ctx.exception.status_code, 404)
         self.assertEqual(ctx.exception.code, "NOT_FOUND")
@@ -138,10 +138,10 @@ class SonaPythonSDKTests(unittest.TestCase):
 
     def test_timeout_error_mapping(self) -> None:
         def timeout_transport(method: str, url: str, headers, body, timeout: float):
-            raise SonaTimeoutError(timeout)
+            raise QuickTimeoutError(timeout)
 
-        client = SonaClient(timeout=0.5, transport=timeout_transport)
-        with self.assertRaises(SonaTimeoutError):
+        client = QuickClient(timeout=0.5, transport=timeout_transport)
+        with self.assertRaises(QuickTimeoutError):
             client.health()
 
 

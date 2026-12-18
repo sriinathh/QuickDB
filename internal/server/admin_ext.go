@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/auth"
-	"github.com/sonadb/sona-db/pkg/protocol"
+	"github.com/quickdb/quick-db/internal/auth"
+	"github.com/quickdb/quick-db/pkg/protocol"
 )
 
 const (
@@ -100,7 +100,7 @@ func (s *Server) handleMonitoring(w http.ResponseWriter, r *http.Request) {
 
 	current := protocol.HealthResponse{
 		Status:       "ok",
-		Engine:       "sona-core",
+		Engine:       "quickdb-core",
 		Version:      stats.Version,
 		UptimeSec:    stats.Uptime.Seconds(),
 		Databases:    stats.Databases,

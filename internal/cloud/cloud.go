@@ -10,10 +10,10 @@ import (
 	"sync"
 	"time"
 
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
-// Plan defines resource quotas and pricing for a SONA Cloud subscription tier.
+// Plan defines resource quotas and pricing for a QuickDB Cloud subscription tier.
 type Plan struct {
 	ID                     string `json:"id"`
 	Name                   string `json:"name"`
@@ -24,7 +24,7 @@ type Plan struct {
 	PricePer100KQueryCents int64  `json:"price_per_100k_query_cents"`
 }
 
-// CatalogPlans returns the built-in SONA Cloud subscription plans.
+// CatalogPlans returns the built-in QuickDB Cloud subscription plans.
 func CatalogPlans() []Plan {
 	return []Plan{
 		{
@@ -68,7 +68,7 @@ func GetPlan(planID string) (Plan, bool) {
 	return Plan{}, false
 }
 
-// Organization represents an isolated multi-tenant workspace in SONA Cloud.
+// Organization represents an isolated multi-tenant workspace in QuickDB Cloud.
 type Organization struct {
 	Slug              string    `json:"slug"`
 	Name              string    `json:"name"`
@@ -99,7 +99,7 @@ type cloudStore struct {
 	Invoices      []Invoice                `json:"invoices"`
 }
 
-// Manager manages SONA Cloud organizations, tenant database mappings, quotas, and billing records.
+// Manager manages QuickDB Cloud organizations, tenant database mappings, quotas, and billing records.
 // It is intentionally decoupled from the core storage engine.
 type Manager struct {
 	mu        sync.RWMutex
@@ -113,7 +113,7 @@ type Manager struct {
 func Open(dataDir string) (*Manager, error) {
 	dir := filepath.Join(dataDir, "cloud")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return nil, sonaerr.Wrap(sonaerr.CodeInternal, "failed to create cloud directory", err)
+		return nil, qdberr.Wrap(qdberr.CodeInternal, "failed to create cloud directory", err)
 	}
 
 	m := &Manager{
@@ -152,14 +152,14 @@ func (m *Manager) CreateOrganization(slug, name, owner, planID string) (Organiza
 	}
 	plan, ok := GetPlan(planID)
 	if !ok {
-		return Organization{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unknown plan %q", planID), sonaerr.ErrInvalidInput)
+		return Organization{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unknown plan %q", planID), qdberr.ErrInvalidInput)
 	}
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	if _, exists := m.orgs[slug]; exists {
-		return Organization{}, sonaerr.Wrap(sonaerr.CodeAlreadyExists, fmt.Sprintf("organization %q already exists", slug), sonaerr.ErrAlreadyExists)
+		return Organization{}, qdberr.Wrap(qdberr.CodeAlreadyExists, fmt.Sprintf("organization %q already exists", slug), qdberr.ErrAlreadyExists)
 	}
 
 	org := &Organization{
@@ -188,10 +188,10 @@ func (m *Manager) GetOrganization(slug string, actor string, isAdmin bool) (Orga
 
 	org, ok := m.orgs[slug]
 	if !ok {
-		return Organization{}, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("organization %q not found", slug), sonaerr.ErrNotFound)
+		return Organization{}, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("organization %q not found", slug), qdberr.ErrNotFound)
 	}
 	if !isAdmin && !isMember(org, actor) {
-		return Organization{}, sonaerr.Wrap(sonaerr.CodeForbidden, fmt.Sprintf("access denied for organization %q", slug), sonaerr.ErrForbidden)
+		return Organization{}, qdberr.Wrap(qdberr.CodeForbidden, fmt.Sprintf("access denied for organization %q", slug), qdberr.ErrForbidden)
 	}
 	return cloneOrg(org), nil
 }
@@ -219,16 +219,16 @@ func (m *Manager) CanCreateDatabase(slug, actor string, isAdmin bool) error {
 
 	org, ok := m.orgs[slug]
 	if !ok {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("organization %q not found", slug), sonaerr.ErrNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("organization %q not found", slug), qdberr.ErrNotFound)
 	}
 	if !isAdmin && !isMember(org, actor) {
-		return sonaerr.Wrap(sonaerr.CodeForbidden, fmt.Sprintf("access denied for organization %q", slug), sonaerr.ErrForbidden)
+		return qdberr.Wrap(qdberr.CodeForbidden, fmt.Sprintf("access denied for organization %q", slug), qdberr.ErrForbidden)
 	}
 	if len(org.Databases) >= org.MaxDatabases {
-		return sonaerr.Wrap(
-			sonaerr.CodeQuotaExceeded,
+		return qdberr.Wrap(
+			qdberr.CodeQuotaExceeded,
 			fmt.Sprintf("organization %q reached max databases limit (%d) on plan %q", slug, org.MaxDatabases, org.PlanID),
-			sonaerr.ErrQuotaExceeded,
+			qdberr.ErrQuotaExceeded,
 		)
 	}
 	return nil
@@ -241,7 +241,7 @@ func (m *Manager) RegisterDatabase(slug, physicalDB string) error {
 
 	org, ok := m.orgs[slug]
 	if !ok {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("organization %q not found", slug), sonaerr.ErrNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("organization %q not found", slug), qdberr.ErrNotFound)
 	}
 	for _, existing := range org.Databases {
 		if existing == physicalDB {
@@ -260,7 +260,7 @@ func (m *Manager) UnregisterDatabase(slug, physicalDB string) error {
 
 	org, ok := m.orgs[slug]
 	if !ok {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("organization %q not found", slug), sonaerr.ErrNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("organization %q not found", slug), qdberr.ErrNotFound)
 	}
 	filtered := org.Databases[:0]
 	for _, d := range org.Databases {
@@ -287,10 +287,10 @@ func (m *Manager) CheckStorageQuota(physicalDB string, usedBytesForOrg int64) er
 		return nil
 	}
 	if org.StorageQuotaBytes > 0 && usedBytesForOrg >= org.StorageQuotaBytes {
-		return sonaerr.Wrap(
-			sonaerr.CodeQuotaExceeded,
+		return qdberr.Wrap(
+			qdberr.CodeQuotaExceeded,
 			fmt.Sprintf("organization %q exceeded storage quota (%d bytes) on plan %q", slug, org.StorageQuotaBytes, org.PlanID),
-			sonaerr.ErrQuotaExceeded,
+			qdberr.ErrQuotaExceeded,
 		)
 	}
 	return nil
@@ -322,7 +322,7 @@ func (m *Manager) RecordQuery(physicalDB string) {
 func (m *Manager) UpdateSubscription(slug, targetPlanID, actor string, isAdmin bool) (Organization, error) {
 	plan, ok := GetPlan(targetPlanID)
 	if !ok {
-		return Organization{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unknown plan %q", targetPlanID), sonaerr.ErrInvalidInput)
+		return Organization{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unknown plan %q", targetPlanID), qdberr.ErrInvalidInput)
 	}
 
 	m.mu.Lock()
@@ -330,16 +330,16 @@ func (m *Manager) UpdateSubscription(slug, targetPlanID, actor string, isAdmin b
 
 	org, ok := m.orgs[slug]
 	if !ok {
-		return Organization{}, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("organization %q not found", slug), sonaerr.ErrNotFound)
+		return Organization{}, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("organization %q not found", slug), qdberr.ErrNotFound)
 	}
 	if !isAdmin && org.Owner != actor {
-		return Organization{}, sonaerr.Wrap(sonaerr.CodeForbidden, "only organization owner or admin may change subscription", sonaerr.ErrForbidden)
+		return Organization{}, qdberr.Wrap(qdberr.CodeForbidden, "only organization owner or admin may change subscription", qdberr.ErrForbidden)
 	}
 	if len(org.Databases) > plan.MaxDatabases {
-		return Organization{}, sonaerr.Wrap(
-			sonaerr.CodeQuotaExceeded,
+		return Organization{}, qdberr.Wrap(
+			qdberr.CodeQuotaExceeded,
 			fmt.Sprintf("cannot downgrade to %q: org currently has %d databases (limit %d)", plan.ID, len(org.Databases), plan.MaxDatabases),
-			sonaerr.ErrQuotaExceeded,
+			qdberr.ErrQuotaExceeded,
 		)
 	}
 
@@ -359,10 +359,10 @@ func (m *Manager) ComputeUsage(slug string, storageUsedBytes int64, actor string
 
 	org, ok := m.orgs[slug]
 	if !ok {
-		return OrgUsage{}, sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("organization %q not found", slug), sonaerr.ErrNotFound)
+		return OrgUsage{}, qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("organization %q not found", slug), qdberr.ErrNotFound)
 	}
 	if !isAdmin && !isMember(org, actor) {
-		return OrgUsage{}, sonaerr.Wrap(sonaerr.CodeForbidden, fmt.Sprintf("access denied for organization %q", slug), sonaerr.ErrForbidden)
+		return OrgUsage{}, qdberr.Wrap(qdberr.CodeForbidden, fmt.Sprintf("access denied for organization %q", slug), qdberr.ErrForbidden)
 	}
 
 	pct := 0.0
@@ -383,13 +383,13 @@ func (m *Manager) ComputeUsage(slug string, storageUsedBytes int64, actor string
 
 func validateSlug(s string) error {
 	if len(s) < 2 || len(s) > 32 {
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, "slug/name must be 2 to 32 characters", sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, "slug/name must be 2 to 32 characters", qdberr.ErrInvalidInput)
 	}
 	for i := 0; i < len(s); i++ {
 		c := s[i]
 		ok := (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_'
 		if !ok {
-			return sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("slug %q must use lowercase [a-z0-9_-]", s), sonaerr.ErrInvalidInput)
+			return qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("slug %q must use lowercase [a-z0-9_-]", s), qdberr.ErrInvalidInput)
 		}
 	}
 	return nil
@@ -423,11 +423,11 @@ func (m *Manager) load() error {
 		return nil
 	}
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to read cloud store", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to read cloud store", err)
 	}
 	var st cloudStore
 	if err := json.Unmarshal(data, &st); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeCorruptedData, "corrupted cloud store", sonaerr.ErrCorruptedData)
+		return qdberr.Wrap(qdberr.CodeCorruptedData, "corrupted cloud store", qdberr.ErrCorruptedData)
 	}
 	if st.Organizations != nil {
 		m.orgs = st.Organizations
@@ -448,15 +448,15 @@ func (m *Manager) saveLocked() error {
 	}
 	data, err := json.MarshalIndent(st, "", "  ")
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to encode cloud store", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to encode cloud store", err)
 	}
 	tmp := m.storePath + ".tmp"
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to write temp cloud store", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to write temp cloud store", err)
 	}
 	if err := os.Rename(tmp, m.storePath); err != nil {
 		_ = os.Remove(tmp)
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to swap cloud store", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to swap cloud store", err)
 	}
 	return nil
 }

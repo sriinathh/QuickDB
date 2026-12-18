@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/indexing"
-	"github.com/sonadb/sona-db/internal/recovery"
-	"github.com/sonadb/sona-db/internal/storage"
-	"github.com/sonadb/sona-db/internal/wal"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/indexing"
+	"github.com/quickdb/quick-db/internal/recovery"
+	"github.com/quickdb/quick-db/internal/storage"
+	"github.com/quickdb/quick-db/internal/wal"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 // BackupInfo describes a compressed backup archive stored on disk.
@@ -31,7 +31,7 @@ func (e *Engine) StorageUsage() (storage.StorageUsageReport, error) {
 	defer e.mu.RUnlock()
 
 	if e.closed {
-		return storage.StorageUsageReport{}, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return storage.StorageUsageReport{}, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	return e.store.StorageUsage()
 }
@@ -42,7 +42,7 @@ func (e *Engine) CreateBackup(label string) (BackupInfo, error) {
 	defer e.mu.Unlock()
 
 	if e.closed {
-		return BackupInfo{}, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return BackupInfo{}, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 	if err := e.persistAllIndexesLocked(); err != nil {
 		return BackupInfo{}, err
@@ -53,7 +53,7 @@ func (e *Engine) CreateBackup(label string) (BackupInfo, error) {
 
 	backupDir := filepath.Join(e.cfg.DataDir, "backups")
 	if err := os.MkdirAll(backupDir, 0o755); err != nil {
-		return BackupInfo{}, sonaerr.Wrap(sonaerr.CodeInternal, "failed to create backups directory", err)
+		return BackupInfo{}, qdberr.Wrap(qdberr.CodeInternal, "failed to create backups directory", err)
 	}
 
 	safeLabel := strings.TrimSpace(label)
@@ -74,12 +74,12 @@ func (e *Engine) CreateBackup(label string) (BackupInfo, error) {
 	}
 	if err := os.Rename(tmpPath, destPath); err != nil {
 		_ = os.Remove(tmpPath)
-		return BackupInfo{}, sonaerr.Wrap(sonaerr.CodeInternal, "failed to finalize backup archive", err)
+		return BackupInfo{}, qdberr.Wrap(qdberr.CodeInternal, "failed to finalize backup archive", err)
 	}
 
 	info, err := os.Stat(destPath)
 	if err != nil {
-		return BackupInfo{}, sonaerr.Wrap(sonaerr.CodeInternal, "failed to stat backup archive", err)
+		return BackupInfo{}, qdberr.Wrap(qdberr.CodeInternal, "failed to stat backup archive", err)
 	}
 
 	return BackupInfo{
@@ -97,7 +97,7 @@ func (e *Engine) ListBackups() ([]BackupInfo, error) {
 	e.mu.RUnlock()
 
 	if closed {
-		return nil, sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return nil, qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 
 	backupDir := filepath.Join(dataDir, "backups")
@@ -106,7 +106,7 @@ func (e *Engine) ListBackups() ([]BackupInfo, error) {
 		return []BackupInfo{}, nil
 	}
 	if err != nil {
-		return nil, sonaerr.Wrap(sonaerr.CodeInternal, "failed to list backups", err)
+		return nil, qdberr.Wrap(qdberr.CodeInternal, "failed to list backups", err)
 	}
 
 	out := make([]BackupInfo, 0, len(entries))
@@ -131,19 +131,19 @@ func (e *Engine) ListBackups() ([]BackupInfo, error) {
 // RestoreBackup restores catalog, databases, indexes, and WAL from a named .tar.gz archive in-place.
 func (e *Engine) RestoreBackup(id string) error {
 	if !isValidBackupID(id) {
-		return sonaerr.Wrap(sonaerr.CodeInvalidInput, "invalid backup identifier", sonaerr.ErrInvalidInput)
+		return qdberr.Wrap(qdberr.CodeInvalidInput, "invalid backup identifier", qdberr.ErrInvalidInput)
 	}
 
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
 	if e.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "engine is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "engine is closed", qdberr.ErrEngineClosed)
 	}
 
 	archivePath := filepath.Join(e.cfg.DataDir, "backups", id)
 	if _, err := os.Stat(archivePath); os.IsNotExist(err) {
-		return sonaerr.Wrap(sonaerr.CodeNotFound, fmt.Sprintf("backup %q not found", id), sonaerr.ErrNotFound)
+		return qdberr.Wrap(qdberr.CodeNotFound, fmt.Sprintf("backup %q not found", id), qdberr.ErrNotFound)
 	}
 
 	// Verify archive integrity before touching live files.
@@ -175,7 +175,7 @@ func (e *Engine) RestoreBackup(id string) error {
 	if err != nil {
 		return err
 	}
-	w, err := wal.Open(filepath.Join(e.cfg.DataDir, "wal", "sona.wal"), e.cfg.SyncOnWrite)
+	w, err := wal.Open(filepath.Join(e.cfg.DataDir, "wal", "quickdb.wal"), e.cfg.SyncOnWrite)
 	if err != nil {
 		_ = store.Close()
 		return err
@@ -209,7 +209,7 @@ func isValidBackupID(id string) bool {
 func writeBackupArchive(dataDir, outPath string) error {
 	f, err := os.OpenFile(outPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to create backup archive", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to create backup archive", err)
 	}
 	defer f.Close()
 
@@ -258,19 +258,19 @@ func writeBackupArchive(dataDir, outPath string) error {
 		if err != nil {
 			_ = tw.Close()
 			_ = gw.Close()
-			return sonaerr.Wrap(sonaerr.CodeInternal, "failed writing backup archive", err)
+			return qdberr.Wrap(qdberr.CodeInternal, "failed writing backup archive", err)
 		}
 	}
 
 	if err := tw.Close(); err != nil {
 		_ = gw.Close()
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed closing tar writer", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed closing tar writer", err)
 	}
 	if err := gw.Close(); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed closing gzip writer", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed closing gzip writer", err)
 	}
 	if err := f.Sync(); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed syncing backup archive", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed syncing backup archive", err)
 	}
 	return nil
 }
@@ -278,13 +278,13 @@ func writeBackupArchive(dataDir, outPath string) error {
 func validateBackupArchive(archivePath string) error {
 	f, err := os.Open(archivePath)
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to open backup archive", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to open backup archive", err)
 	}
 	defer f.Close()
 
 	gr, err := gzip.NewReader(f)
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeCorruptedData, "corrupted gzip backup header", sonaerr.ErrCorruptedData)
+		return qdberr.Wrap(qdberr.CodeCorruptedData, "corrupted gzip backup header", qdberr.ErrCorruptedData)
 	}
 	defer gr.Close()
 
@@ -295,13 +295,13 @@ func validateBackupArchive(archivePath string) error {
 			break
 		}
 		if err != nil {
-			return sonaerr.Wrap(sonaerr.CodeCorruptedData, "corrupted tar entry in backup", sonaerr.ErrCorruptedData)
+			return qdberr.Wrap(qdberr.CodeCorruptedData, "corrupted tar entry in backup", qdberr.ErrCorruptedData)
 		}
 		if !isSafeArchivePath(hdr.Name) {
-			return sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unsafe archive path %q", hdr.Name), sonaerr.ErrInvalidInput)
+			return qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unsafe archive path %q", hdr.Name), qdberr.ErrInvalidInput)
 		}
 		if _, err := io.Copy(io.Discard, tr); err != nil {
-			return sonaerr.Wrap(sonaerr.CodeCorruptedData, "corrupted entry payload in backup", sonaerr.ErrCorruptedData)
+			return qdberr.Wrap(qdberr.CodeCorruptedData, "corrupted entry payload in backup", qdberr.ErrCorruptedData)
 		}
 	}
 	return nil
@@ -310,13 +310,13 @@ func validateBackupArchive(archivePath string) error {
 func extractBackupArchive(archivePath, destDir string) error {
 	f, err := os.Open(archivePath)
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to open backup archive", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to open backup archive", err)
 	}
 	defer f.Close()
 
 	gr, err := gzip.NewReader(f)
 	if err != nil {
-		return sonaerr.Wrap(sonaerr.CodeCorruptedData, "corrupted gzip backup", sonaerr.ErrCorruptedData)
+		return qdberr.Wrap(qdberr.CodeCorruptedData, "corrupted gzip backup", qdberr.ErrCorruptedData)
 	}
 	defer gr.Close()
 
@@ -327,28 +327,28 @@ func extractBackupArchive(archivePath, destDir string) error {
 			break
 		}
 		if err != nil {
-			return sonaerr.Wrap(sonaerr.CodeCorruptedData, "corrupted tar backup", sonaerr.ErrCorruptedData)
+			return qdberr.Wrap(qdberr.CodeCorruptedData, "corrupted tar backup", qdberr.ErrCorruptedData)
 		}
 		if !isSafeArchivePath(hdr.Name) {
-			return sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unsafe archive path %q", hdr.Name), sonaerr.ErrInvalidInput)
+			return qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unsafe archive path %q", hdr.Name), qdberr.ErrInvalidInput)
 		}
 		target := filepath.Join(destDir, filepath.FromSlash(hdr.Name))
 		if hdr.Typeflag == tar.TypeDir {
 			if err := os.MkdirAll(target, 0o755); err != nil {
-				return sonaerr.Wrap(sonaerr.CodeInternal, "failed creating restored dir", err)
+				return qdberr.Wrap(qdberr.CodeInternal, "failed creating restored dir", err)
 			}
 			continue
 		}
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return sonaerr.Wrap(sonaerr.CodeInternal, "failed creating parent dir", err)
+			return qdberr.Wrap(qdberr.CodeInternal, "failed creating parent dir", err)
 		}
 		out, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
 		if err != nil {
-			return sonaerr.Wrap(sonaerr.CodeInternal, "failed creating restored file", err)
+			return qdberr.Wrap(qdberr.CodeInternal, "failed creating restored file", err)
 		}
 		if _, err := io.Copy(out, tr); err != nil {
 			_ = out.Close()
-			return sonaerr.Wrap(sonaerr.CodeInternal, "failed writing restored file", err)
+			return qdberr.Wrap(qdberr.CodeInternal, "failed writing restored file", err)
 		}
 		_ = out.Close()
 	}

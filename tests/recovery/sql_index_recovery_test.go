@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sonadb/sona-db/internal/engine"
-	"github.com/sonadb/sona-db/pkg/config"
+	"github.com/quickdb/quick-db/internal/engine"
+	"github.com/quickdb/quick-db/pkg/config"
 )
 
 func TestSQLSchemaAndBPlusTreeIndexPersistenceAndRebuild(t *testing.T) {

@@ -1,10 +1,10 @@
-import dev.sonadb.SonaClient;
+import dev.quickdb.QuickClient;
 import java.time.Duration;
 import java.util.Map;
 
 public class Quickstart {
     public static void main(String[] args) {
-        SonaClient client = new SonaClient(
+        QuickClient client = new QuickClient(
                 "http://127.0.0.1:7070",
                 "",
                 "",

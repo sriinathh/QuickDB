@@ -1,7 +1,7 @@
 {
-  "name": "sona-db",
+  "name": "quickdb",
   "version": "0.4.0",
-  "description": "Official Node.js and TypeScript SDK for SONA DB",
+  "description": "Official Node.js and TypeScript SDK for QuickDB",
   "type": "module",
   "main": "./src/index.ts",
   "types": "./src/index.ts",
@@ -15,7 +15,7 @@
     "node": ">=20.0.0"
   },
   "keywords": [
-    "sona-db",
+    "quickdb",
     "database",
     "sql",
     "nosql",

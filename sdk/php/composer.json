@@ -1,6 +1,6 @@
 {
-  "name": "sonadb/sona-db",
-  "description": "Official zero-dependency PHP SDK for SONA DB",
+  "name": "quickdb/quick-db",
+  "description": "Official zero-dependency PHP SDK for QuickDB",
   "type": "library",
   "license": "MIT",
   "require": {
@@ -8,7 +8,7 @@
   },
   "autoload": {
     "psr-4": {
-      "SonaDB\\": "src/"
+      "QuickDB\\": "src/"
     }
   }
 }

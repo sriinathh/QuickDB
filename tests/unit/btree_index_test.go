@@ -5,8 +5,8 @@ import (
 	"math/rand"
 	"testing"
 
-	"github.com/sonadb/sona-db/internal/indexing"
-	"github.com/sonadb/sona-db/internal/schema"
+	"github.com/quickdb/quick-db/internal/indexing"
+	"github.com/quickdb/quick-db/internal/schema"
 )
 
 func TestBPlusTreeSplitsRangeScansAndDeletes(t *testing.T) {

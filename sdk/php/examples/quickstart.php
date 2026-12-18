@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../src/SonaException.php';
-require_once __DIR__ . '/../src/SonaTimeoutException.php';
-require_once __DIR__ . '/../src/SonaTransaction.php';
-require_once __DIR__ . '/../src/SonaClient.php';
+require_once __DIR__ . '/../src/QuickException.php';
+require_once __DIR__ . '/../src/QuickTimeoutException.php';
+require_once __DIR__ . '/../src/QuickTransaction.php';
+require_once __DIR__ . '/../src/QuickClient.php';
 
-use SonaDB\SonaClient;
+use QuickDB\QuickClient;
 
-$client = new SonaClient('http://127.0.0.1:7070', 'shop');
+$client = new QuickClient('http://127.0.0.1:7070', 'shop');
 $health = $client->health();
-echo "SONA DB status: {$health['status']} (LSN {$health['last_lsn']})\n";
+echo "QuickDB status: {$health['status']} (LSN {$health['last_lsn']})\n";
 
 $client->createDatabase('shop');
 $client->query('CREATE TABLE IF NOT EXISTS users (id INT PRIMARY KEY, name TEXT NOT NULL);');

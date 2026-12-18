@@ -13,12 +13,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sonadb/sona-db/internal/auth"
-	"github.com/sonadb/sona-db/internal/engine"
-	"github.com/sonadb/sona-db/internal/security"
-	"github.com/sonadb/sona-db/internal/server"
-	"github.com/sonadb/sona-db/pkg/config"
-	"github.com/sonadb/sona-db/pkg/protocol"
+	"github.com/quickdb/quick-db/internal/auth"
+	"github.com/quickdb/quick-db/internal/engine"
+	"github.com/quickdb/quick-db/internal/security"
+	"github.com/quickdb/quick-db/internal/server"
+	"github.com/quickdb/quick-db/pkg/config"
+	"github.com/quickdb/quick-db/pkg/protocol"
 )
 
 func doAuthedJSON(t *testing.T, client *http.Client, method, url string, headers map[string]string, body any, dst any) int {
@@ -85,7 +85,7 @@ func openAuthedServer(t *testing.T, dataDir string, rps float64, burst int) (*en
 
 func TestServerAuthRBACTenantIsolationAuditAndTransactions(t *testing.T) {
 	dataDir := t.TempDir()
-	const baseURL = "http://sona.local"
+	const baseURL = "http://quickdb.local"
 
 	eng1, srv1 := openAuthedServer(t, dataDir, 0, 0)
 	closed1 := false

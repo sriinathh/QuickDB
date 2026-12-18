@@ -6,12 +6,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/sonadb/sona-db/internal/wal"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/wal"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 func TestWALAppendReadResetAndTornTailRecovery(t *testing.T) {
-	walPath := filepath.Join(t.TempDir(), "wal", "sona.wal")
+	walPath := filepath.Join(t.TempDir(), "wal", "quickdb.wal")
 
 	w, err := wal.Open(walPath, true)
 	if err != nil {
@@ -96,7 +96,7 @@ func TestWALAppendReadResetAndTornTailRecovery(t *testing.T) {
 }
 
 func TestWALDetectsMidFrameCorruption(t *testing.T) {
-	walPath := filepath.Join(t.TempDir(), "sona.wal")
+	walPath := filepath.Join(t.TempDir(), "quickdb.wal")
 
 	w, err := wal.Open(walPath, true)
 	if err != nil {
@@ -124,7 +124,7 @@ func TestWALDetectsMidFrameCorruption(t *testing.T) {
 	}
 
 	_, err = wal.Open(walPath, true)
-	if !sonaerr.Is(err, sonaerr.ErrCorruptedData) {
+	if !qdberr.Is(err, qdberr.ErrCorruptedData) {
 		t.Fatalf("expected ErrCorruptedData, got %v", err)
 	}
 }

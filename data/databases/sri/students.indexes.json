@@ -1,9 +1,0 @@
-[
-  {
-    "name": "pk_students_id",
-    "table": "students",
-    "column": "id",
-    "unique": true,
-    "primary": true
-  }
-]

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Lock } from "lucide-react";
-import { SonaStudioClient } from "./api";
+import { QuickStudioClient } from "./api";
 import { Layout } from "./components/Layout";
 import { Button, ErrorBanner, Input } from "./components/ui/Primitives";
 import { useToast } from "./components/ui/ToastProvider";
@@ -25,11 +25,11 @@ export function App() {
   const toast = useToast();
   const [page, setPage] = useState<StudioPage>("overview");
   const [theme, setTheme] = useState<"dark" | "light">(() =>
-    localStorage.getItem("sona_theme") === "light" ? "light" : "dark",
+    localStorage.getItem("quickdb_theme") === "light" ? "light" : "dark",
   );
-  const [token, setToken] = useState<string>(() => localStorage.getItem("sona_token") ?? "");
-  const [currentUser, setCurrentUser] = useState<string>(() => localStorage.getItem("sona_user") ?? "");
-  const [currentRole, setCurrentRole] = useState<string>(() => localStorage.getItem("sona_role") ?? "");
+  const [token, setToken] = useState<string>(() => localStorage.getItem("quickdb_token") ?? "");
+  const [currentUser, setCurrentUser] = useState<string>(() => localStorage.getItem("quickdb_user") ?? "");
+  const [currentRole, setCurrentRole] = useState<string>(() => localStorage.getItem("quickdb_role") ?? "");
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
 
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -51,13 +51,13 @@ export function App() {
   const [signingIn, setSigningIn] = useState(false);
 
   const client = useMemo(
-    () => new SonaStudioClient(appConfig.apiBaseUrl, token, ""),
+    () => new QuickStudioClient(appConfig.apiBaseUrl, token, ""),
     [token],
   );
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
-    localStorage.setItem("sona_theme", theme);
+    localStorage.setItem("quickdb_theme", theme);
   }, [theme]);
 
   const refreshGlobal = useCallback(async () => {
@@ -74,7 +74,7 @@ export function App() {
         setHealthError("");
       } else {
         setHealthError(
-          hRes.reason instanceof Error ? hRes.reason.message : "Cannot reach SONA DB backend",
+          hRes.reason instanceof Error ? hRes.reason.message : "Cannot reach QuickDB backend",
         );
       }
 
@@ -144,9 +144,9 @@ export function App() {
         await client.bootstrapAdmin(loginUser.trim(), loginPass);
       }
       const res = await client.login(loginUser.trim(), loginPass);
-      localStorage.setItem("sona_token", res.token);
-      localStorage.setItem("sona_user", res.username);
-      localStorage.setItem("sona_role", res.role);
+      localStorage.setItem("quickdb_token", res.token);
+      localStorage.setItem("quickdb_user", res.username);
+      localStorage.setItem("quickdb_role", res.role);
       setToken(res.token);
       setCurrentUser(res.username);
       setCurrentRole(res.role);
@@ -160,9 +160,9 @@ export function App() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem("sona_token");
-    localStorage.removeItem("sona_user");
-    localStorage.removeItem("sona_role");
+    localStorage.removeItem("quickdb_token");
+    localStorage.removeItem("quickdb_user");
+    localStorage.removeItem("quickdb_role");
     setToken("");
     setCurrentUser("");
     setCurrentRole("");
@@ -173,14 +173,14 @@ export function App() {
   if (authStatus?.auth_enabled && !token) {
     const isBootstrap = !authStatus.has_users;
     return (
-      <div className="sona-studio-grid flex min-h-screen items-center justify-center p-4">
+      <div className="quickdb-studio-grid flex min-h-screen items-center justify-center p-4">
         <div className="w-full max-w-md space-y-5 rounded-2xl border border-slate-200 bg-white/95 p-6 shadow-2xl backdrop-blur-md dark:border-slate-800 dark:bg-[#0d1422]/95">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 via-blue-500 to-violet-600 font-bold text-white shadow-md">
               S
             </div>
             <div>
-              <h1 className="text-base font-bold">SONA DB</h1>
+              <h1 className="text-base font-bold">QuickDB</h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {isBootstrap
                   ? "Create initial administrator account"

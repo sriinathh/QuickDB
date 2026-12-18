@@ -11,7 +11,7 @@ import {
   Table2,
   Terminal,
 } from "lucide-react";
-import type { SonaStudioClient } from "../api";
+import type { QuickStudioClient } from "../api";
 import { appConfig } from "../config";
 import type {
   AuditEventItem,
@@ -35,7 +35,7 @@ import {
 } from "../components/ui/Primitives";
 
 interface OverviewViewProps {
-  client: SonaStudioClient;
+  client: QuickStudioClient;
   health: HealthResponse | null;
   readiness: ReadinessResponse | null;
   databases: DatabaseInfo[];
@@ -134,7 +134,7 @@ export function OverviewView({
               )}
             </div>
             <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
-              SONA DB Control Plane
+              QuickDB Control Plane
             </h2>
             <p className="max-w-2xl text-xs leading-5 text-slate-600 dark:text-slate-400">
               Manage databases, schemas, B+ Tree indexes, ACID SQL queries, and multi-language

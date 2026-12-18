@@ -10,7 +10,7 @@ import {
   Table2,
   Trash2,
 } from "lucide-react";
-import type { SonaStudioClient } from "../api";
+import type { QuickStudioClient } from "../api";
 import { useToast } from "../components/ui/ToastProvider";
 import type {
   DatabaseInfo,
@@ -35,7 +35,7 @@ import {
 } from "../components/ui/Primitives";
 
 interface DatabasesViewProps {
-  client: SonaStudioClient;
+  client: QuickStudioClient;
   databases: DatabaseInfo[];
   selectedDatabase: string;
   onSelectDatabase: (db: string) => void;
@@ -145,7 +145,7 @@ export function DatabasesView({
       <Card>
         <CardHeader
           title="Create New Database"
-          subtitle="Provision a logical database namespace backed by SONA DB storage"
+          subtitle="Provision a logical database namespace backed by QuickDB storage"
         />
         <form onSubmit={handleCreateDatabase} className="flex flex-col gap-3 p-5 sm:flex-row">
           <Input
@@ -187,7 +187,7 @@ export function DatabasesView({
               <EmptyState
                 icon={<Database className="h-5 w-5" />}
                 title="No databases yet"
-                description="Use the form above to create your first SONA database."
+                description="Use the form above to create your first QuickDB database."
               />
             ) : (
               <div className="space-y-2.5">
@@ -360,7 +360,7 @@ export function DatabasesView({
 }
 
 interface TablesViewProps {
-  client: SonaStudioClient;
+  client: QuickStudioClient;
   selectedDatabase: string;
   selectedTable: string;
   onSelectTable: (table: string) => void;

@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 const (
@@ -100,12 +100,12 @@ type WAL struct {
 // and truncates any incomplete trailing frame left by an interrupted write.
 func Open(path string, syncOnWrite bool) (*WAL, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return nil, sonaerr.Wrap(sonaerr.CodeInternal, "failed to create WAL directory", err)
+		return nil, qdberr.Wrap(qdberr.CodeInternal, "failed to create WAL directory", err)
 	}
 
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o644)
 	if err != nil {
-		return nil, sonaerr.Wrap(sonaerr.CodeInternal, "failed to open WAL file", err)
+		return nil, qdberr.Wrap(qdberr.CodeInternal, "failed to open WAL file", err)
 	}
 
 	w := &WAL{
@@ -118,7 +118,7 @@ func Open(path string, syncOnWrite bool) (*WAL, error) {
 	info, err := f.Stat()
 	if err != nil {
 		_ = f.Close()
-		return nil, sonaerr.Wrap(sonaerr.CodeInternal, "failed to stat WAL file", err)
+		return nil, qdberr.Wrap(qdberr.CodeInternal, "failed to stat WAL file", err)
 	}
 
 	if info.Size() == 0 {
@@ -144,14 +144,14 @@ func (w *WAL) writeHeader() error {
 	binary.LittleEndian.PutUint32(hdr[8:12], 0)
 
 	if _, err := w.file.Seek(0, io.SeekStart); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to seek WAL header", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to seek WAL header", err)
 	}
 	if _, err := w.file.Write(hdr[:]); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to write WAL header", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to write WAL header", err)
 	}
 	if w.syncOnWrite {
 		if err := w.file.Sync(); err != nil {
-			return sonaerr.Wrap(sonaerr.CodeInternal, "failed to sync WAL header", err)
+			return qdberr.Wrap(qdberr.CodeInternal, "failed to sync WAL header", err)
 		}
 	}
 	return nil
@@ -159,19 +159,19 @@ func (w *WAL) writeHeader() error {
 
 func (w *WAL) validateAndScan() error {
 	if _, err := w.file.Seek(0, io.SeekStart); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to seek WAL start", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to seek WAL start", err)
 	}
 
 	var hdr [walHeaderSize]byte
 	if _, err := io.ReadFull(w.file, hdr[:]); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeCorruptedData, "WAL header is missing or truncated", sonaerr.ErrCorruptedData)
+		return qdberr.Wrap(qdberr.CodeCorruptedData, "WAL header is missing or truncated", qdberr.ErrCorruptedData)
 	}
 	if string(hdr[0:4]) != walMagic {
-		return sonaerr.Wrap(sonaerr.CodeCorruptedData, "invalid WAL magic header", sonaerr.ErrCorruptedData)
+		return qdberr.Wrap(qdberr.CodeCorruptedData, "invalid WAL magic header", qdberr.ErrCorruptedData)
 	}
 	ver := binary.LittleEndian.Uint32(hdr[4:8])
 	if ver != walVersionV1 && ver != walVersion {
-		return sonaerr.Wrap(sonaerr.CodeCorruptedData, fmt.Sprintf("unsupported WAL version %d", ver), sonaerr.ErrCorruptedData)
+		return qdberr.Wrap(qdberr.CodeCorruptedData, fmt.Sprintf("unsupported WAL version %d", ver), qdberr.ErrCorruptedData)
 	}
 	w.version = ver
 
@@ -183,7 +183,7 @@ func (w *WAL) validateAndScan() error {
 		}
 		if torn {
 			if err := w.file.Truncate(validEnd); err != nil {
-				return sonaerr.Wrap(sonaerr.CodeInternal, "failed to truncate torn WAL tail", err)
+				return qdberr.Wrap(qdberr.CodeInternal, "failed to truncate torn WAL tail", err)
 			}
 			break
 		}
@@ -197,7 +197,7 @@ func (w *WAL) validateAndScan() error {
 	}
 
 	if _, err := w.file.Seek(validEnd, io.SeekStart); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to position WAL append cursor", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to position WAL append cursor", err)
 	}
 	return nil
 }
@@ -221,14 +221,14 @@ func (w *WAL) AppendBatch(entries []Entry) ([]uint64, error) {
 	defer w.mu.Unlock()
 
 	if w.closed {
-		return nil, sonaerr.Wrap(sonaerr.CodeEngineClosed, "WAL is closed", sonaerr.ErrEngineClosed)
+		return nil, qdberr.Wrap(qdberr.CodeEngineClosed, "WAL is closed", qdberr.ErrEngineClosed)
 	}
 
 	lsns := make([]uint64, len(entries))
 	var totalBytes []byte
 	for i, entry := range entries {
 		if len(entry.Database) > 65535 || len(entry.Table) > 65535 {
-			return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, "database or table name exceeds WAL frame limit", sonaerr.ErrInvalidInput)
+			return nil, qdberr.Wrap(qdberr.CodeInvalidInput, "database or table name exceeds WAL frame limit", qdberr.ErrInvalidInput)
 		}
 		if entry.LSN == 0 {
 			w.lastLSN++
@@ -245,14 +245,14 @@ func (w *WAL) AppendBatch(entries []Entry) ([]uint64, error) {
 	}
 
 	if _, err := w.file.Seek(0, io.SeekEnd); err != nil {
-		return nil, sonaerr.Wrap(sonaerr.CodeInternal, "failed to seek WAL end", err)
+		return nil, qdberr.Wrap(qdberr.CodeInternal, "failed to seek WAL end", err)
 	}
 	if _, err := w.file.Write(totalBytes); err != nil {
-		return nil, sonaerr.Wrap(sonaerr.CodeInternal, "failed to append WAL frame batch", err)
+		return nil, qdberr.Wrap(qdberr.CodeInternal, "failed to append WAL frame batch", err)
 	}
 	if w.syncOnWrite {
 		if err := w.file.Sync(); err != nil {
-			return nil, sonaerr.Wrap(sonaerr.CodeInternal, "failed to sync WAL", err)
+			return nil, qdberr.Wrap(qdberr.CodeInternal, "failed to sync WAL", err)
 		}
 	}
 	return lsns, nil
@@ -264,7 +264,7 @@ func (w *WAL) ReadAll() ([]Entry, error) {
 	defer w.mu.Unlock()
 
 	if w.closed {
-		return nil, sonaerr.Wrap(sonaerr.CodeEngineClosed, "WAL is closed", sonaerr.ErrEngineClosed)
+		return nil, qdberr.Wrap(qdberr.CodeEngineClosed, "WAL is closed", qdberr.ErrEngineClosed)
 	}
 
 	offset := int64(walHeaderSize)
@@ -282,7 +282,7 @@ func (w *WAL) ReadAll() ([]Entry, error) {
 	}
 
 	if _, err := w.file.Seek(0, io.SeekEnd); err != nil {
-		return nil, sonaerr.Wrap(sonaerr.CodeInternal, "failed to restore WAL cursor", err)
+		return nil, qdberr.Wrap(qdberr.CodeInternal, "failed to restore WAL cursor", err)
 	}
 	return entries, nil
 }
@@ -293,7 +293,7 @@ func (w *WAL) Reset(minLSN uint64) error {
 	defer w.mu.Unlock()
 
 	if w.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "WAL is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "WAL is closed", qdberr.ErrEngineClosed)
 	}
 
 	if minLSN > w.lastLSN {
@@ -302,13 +302,13 @@ func (w *WAL) Reset(minLSN uint64) error {
 
 	w.version = walVersion
 	if err := w.file.Truncate(0); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to truncate WAL during reset", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to truncate WAL during reset", err)
 	}
 	if err := w.writeHeader(); err != nil {
 		return err
 	}
 	if _, err := w.file.Seek(walHeaderSize, io.SeekStart); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to seek WAL after reset", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to seek WAL after reset", err)
 	}
 	return nil
 }
@@ -319,7 +319,7 @@ func (w *WAL) Sync() error {
 	defer w.mu.Unlock()
 
 	if w.closed {
-		return sonaerr.Wrap(sonaerr.CodeEngineClosed, "WAL is closed", sonaerr.ErrEngineClosed)
+		return qdberr.Wrap(qdberr.CodeEngineClosed, "WAL is closed", qdberr.ErrEngineClosed)
 	}
 	return w.file.Sync()
 }
@@ -351,10 +351,10 @@ func (w *WAL) Close() error {
 	w.closed = true
 	if err := w.file.Sync(); err != nil {
 		_ = w.file.Close()
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to sync WAL on close", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to sync WAL on close", err)
 	}
 	if err := w.file.Close(); err != nil {
-		return sonaerr.Wrap(sonaerr.CodeInternal, "failed to close WAL file", err)
+		return qdberr.Wrap(qdberr.CodeInternal, "failed to close WAL file", err)
 	}
 	return nil
 }
@@ -406,7 +406,7 @@ func encodeFrame(entry Entry, ver uint32) []byte {
 
 func readNextFrame(f *os.File, offset int64, ver uint32) (*Entry, int64, bool, error) {
 	if _, err := f.Seek(offset, io.SeekStart); err != nil {
-		return nil, offset, false, sonaerr.Wrap(sonaerr.CodeInternal, "failed to seek WAL frame", err)
+		return nil, offset, false, qdberr.Wrap(qdberr.CodeInternal, "failed to seek WAL frame", err)
 	}
 
 	hdrSize := frameHeaderSizeV2
@@ -423,7 +423,7 @@ func readNextFrame(f *os.File, offset int64, ver uint32) (*Entry, int64, bool, e
 		return nil, offset, true, nil
 	}
 	if err != nil {
-		return nil, offset, false, sonaerr.Wrap(sonaerr.CodeInternal, "failed to read WAL frame header", err)
+		return nil, offset, false, qdberr.Wrap(qdberr.CodeInternal, "failed to read WAL frame header", err)
 	}
 
 	expectedCRC := binary.LittleEndian.Uint32(hdr[0:4])
@@ -452,17 +452,17 @@ func readNextFrame(f *os.File, offset int64, ver uint32) (*Entry, int64, bool, e
 		if err == io.EOF || err == io.ErrUnexpectedEOF {
 			return nil, offset, true, nil
 		}
-		return nil, offset, false, sonaerr.Wrap(sonaerr.CodeInternal, "failed to read WAL frame payload", err)
+		return nil, offset, false, qdberr.Wrap(qdberr.CodeInternal, "failed to read WAL frame payload", err)
 	}
 
 	h := crc32.NewIEEE()
 	_, _ = h.Write(hdr[4:])
 	_, _ = h.Write(payload)
 	if h.Sum32() != expectedCRC {
-		return nil, offset, false, sonaerr.Wrap(
-			sonaerr.CodeCorruptedData,
+		return nil, offset, false, qdberr.Wrap(
+			qdberr.CodeCorruptedData,
 			fmt.Sprintf("WAL checksum mismatch at offset %d (LSN %d)", offset, lsn),
-			sonaerr.ErrCorruptedData,
+			qdberr.ErrCorruptedData,
 		)
 	}
 

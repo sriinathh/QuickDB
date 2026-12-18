@@ -5,11 +5,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/sonadb/sona-db/internal/schema"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/schema"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
-// Parser parses SONA SQL tokens into a Statement AST.
+// Parser parses QuickDB SQL tokens into a Statement AST.
 type Parser struct {
 	tokens    []Token
 	pos       int
@@ -32,7 +32,7 @@ func Parse(sql string) (Statement, error) {
 	}
 	if p.peek().Type != TokenEOF {
 		tok := p.peek()
-		return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unexpected token %q at position %d", tok.Literal, tok.Pos), sonaerr.ErrInvalidInput)
+		return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unexpected token %q at position %d", tok.Literal, tok.Pos), qdberr.ErrInvalidInput)
 	}
 	return stmt, nil
 }
@@ -83,7 +83,7 @@ func (p *Parser) expectKeyword(kw string) error {
 		p.advance()
 		return nil
 	}
-	return sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("expected keyword %s, got %q at position %d", kw, tok.Literal, tok.Pos), sonaerr.ErrInvalidInput)
+	return qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("expected keyword %s, got %q at position %d", kw, tok.Literal, tok.Pos), qdberr.ErrInvalidInput)
 }
 
 func (p *Parser) expect(tt TokenType, desc string) (Token, error) {
@@ -92,7 +92,7 @@ func (p *Parser) expect(tt TokenType, desc string) (Token, error) {
 		p.advance()
 		return tok, nil
 	}
-	return Token{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("expected %s, got %q at position %d", desc, tok.Literal, tok.Pos), sonaerr.ErrInvalidInput)
+	return Token{}, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("expected %s, got %q at position %d", desc, tok.Literal, tok.Pos), qdberr.ErrInvalidInput)
 }
 
 func (p *Parser) expectIdent(desc string) (string, error) {
@@ -101,13 +101,13 @@ func (p *Parser) expectIdent(desc string) (string, error) {
 		p.advance()
 		return tok.Literal, nil
 	}
-	return "", sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("expected %s identifier, got %q at position %d", desc, tok.Literal, tok.Pos), sonaerr.ErrInvalidInput)
+	return "", qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("expected %s identifier, got %q at position %d", desc, tok.Literal, tok.Pos), qdberr.ErrInvalidInput)
 }
 
 func (p *Parser) parseStatement() (Statement, error) {
 	tok := p.peek()
 	if tok.Type != TokenKeyword {
-		return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("expected SQL statement, got %q at position %d", tok.Literal, tok.Pos), sonaerr.ErrInvalidInput)
+		return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("expected SQL statement, got %q at position %d", tok.Literal, tok.Pos), qdberr.ErrInvalidInput)
 	}
 
 	switch tok.Literal {
@@ -133,7 +133,7 @@ func (p *Parser) parseStatement() (Statement, error) {
 		}
 		return ExplainStmt{Inner: inner}, nil
 	default:
-		return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unsupported SQL statement starting with %q", tok.Literal), sonaerr.ErrInvalidInput)
+		return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unsupported SQL statement starting with %q", tok.Literal), qdberr.ErrInvalidInput)
 	}
 }
 
@@ -155,7 +155,7 @@ func (p *Parser) parseCreate() (Statement, error) {
 		return p.parseCreateIndex(unique)
 	}
 	tok := p.peek()
-	return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unexpected token %q after CREATE", tok.Literal), sonaerr.ErrInvalidInput)
+	return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unexpected token %q after CREATE", tok.Literal), qdberr.ErrInvalidInput)
 }
 
 func (p *Parser) parseCreateTable() (Statement, error) {
@@ -336,7 +336,7 @@ func (p *Parser) parseColumnDef() (schema.ColumnDef, error) {
 						continue
 					}
 				}
-				return schema.ColumnDef{}, sonaerr.Wrap(sonaerr.CodeInvalidInput, "DEFAULT constraint requires a literal value", sonaerr.ErrInvalidInput)
+				return schema.ColumnDef{}, qdberr.Wrap(qdberr.CodeInvalidInput, "DEFAULT constraint requires a literal value", qdberr.ErrInvalidInput)
 			}
 			v := lit.Value
 			col.Default = &v
@@ -414,7 +414,7 @@ func (p *Parser) parseDrop() (Statement, error) {
 		return DropIndexStmt{Name: idxName, Table: tblName, IfExists: ifExists}, nil
 	}
 	tok := p.peek()
-	return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unexpected token %q after DROP", tok.Literal), sonaerr.ErrInvalidInput)
+	return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unexpected token %q after DROP", tok.Literal), qdberr.ErrInvalidInput)
 }
 
 func (p *Parser) parseShow() (Statement, error) {
@@ -437,7 +437,7 @@ func (p *Parser) parseShow() (Statement, error) {
 		return ShowIndexesStmt{Table: tbl}, nil
 	}
 	tok := p.peek()
-	return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unexpected token %q after SHOW", tok.Literal), sonaerr.ErrInvalidInput)
+	return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unexpected token %q after SHOW", tok.Literal), qdberr.ErrInvalidInput)
 }
 
 func (p *Parser) parseInsert() (Statement, error) {
@@ -681,7 +681,7 @@ func (p *Parser) parseSelect() (Statement, error) {
 		}
 		n, err := strconv.Atoi(tok.Literal)
 		if err != nil || n < 0 {
-			return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, "LIMIT must be a non-negative integer", sonaerr.ErrInvalidInput)
+			return nil, qdberr.Wrap(qdberr.CodeInvalidInput, "LIMIT must be a non-negative integer", qdberr.ErrInvalidInput)
 		}
 		limitPtr = &n
 	}
@@ -692,7 +692,7 @@ func (p *Parser) parseSelect() (Statement, error) {
 		}
 		n, err := strconv.Atoi(tok.Literal)
 		if err != nil || n < 0 {
-			return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, "OFFSET must be a non-negative integer", sonaerr.ErrInvalidInput)
+			return nil, qdberr.Wrap(qdberr.CodeInvalidInput, "OFFSET must be a non-negative integer", qdberr.ErrInvalidInput)
 		}
 		offsetPtr = &n
 	}
@@ -730,7 +730,7 @@ func (p *Parser) parseUpdate() (Statement, error) {
 		}
 		opTok := p.peek()
 		if opTok.Type != TokenOperator || opTok.Literal != "=" {
-			return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("expected '=' in SET clause, got %q", opTok.Literal), sonaerr.ErrInvalidInput)
+			return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("expected '=' in SET clause, got %q", opTok.Literal), qdberr.ErrInvalidInput)
 		}
 		p.advance()
 		valExpr, err := p.parseExpr()
@@ -994,14 +994,14 @@ func (p *Parser) parsePrimary() (Expr, error) {
 		p.advance()
 		n, err := strconv.ParseInt(tok.Literal, 10, 64)
 		if err != nil {
-			return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("invalid integer literal %q", tok.Literal), sonaerr.ErrInvalidInput)
+			return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("invalid integer literal %q", tok.Literal), qdberr.ErrInvalidInput)
 		}
 		return LiteralExpr{Value: schema.IntValue(n)}, nil
 	case TokenFloat:
 		p.advance()
 		f, err := strconv.ParseFloat(tok.Literal, 64)
 		if err != nil {
-			return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("invalid float literal %q", tok.Literal), sonaerr.ErrInvalidInput)
+			return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("invalid float literal %q", tok.Literal), qdberr.ErrInvalidInput)
 		}
 		return LiteralExpr{Value: schema.FloatValue(f)}, nil
 	case TokenString:
@@ -1016,7 +1016,7 @@ func (p *Parser) parsePrimary() (Expr, error) {
 		}
 		idx, err := strconv.Atoi(tok.Literal)
 		if err != nil || idx <= 0 {
-			return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("invalid parameter $%s", tok.Literal), sonaerr.ErrInvalidInput)
+			return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("invalid parameter $%s", tok.Literal), qdberr.ErrInvalidInput)
 		}
 		if idx >= p.nextParam {
 			p.nextParam = idx + 1
@@ -1082,13 +1082,13 @@ func (p *Parser) parsePrimary() (Expr, error) {
 		return inner, nil
 	}
 
-	return nil, sonaerr.Wrap(sonaerr.CodeInvalidInput, fmt.Sprintf("unexpected token %q at position %d", tok.Literal, tok.Pos), sonaerr.ErrInvalidInput)
+	return nil, qdberr.Wrap(qdberr.CodeInvalidInput, fmt.Sprintf("unexpected token %q at position %d", tok.Literal, tok.Pos), qdberr.ErrInvalidInput)
 }
 
 func evalUnaryLiteral(ue UnaryExpr) (schema.Value, error) {
 	lit, ok := ue.Right.(LiteralExpr)
 	if !ok {
-		return schema.Value{}, sonaerr.ErrInvalidInput
+		return schema.Value{}, qdberr.ErrInvalidInput
 	}
 	switch ue.Op {
 	case "-":
@@ -1103,5 +1103,5 @@ func evalUnaryLiteral(ue UnaryExpr) (schema.Value, error) {
 			return lit.Value, nil
 		}
 	}
-	return schema.Value{}, sonaerr.ErrInvalidInput
+	return schema.Value{}, qdberr.ErrInvalidInput
 }

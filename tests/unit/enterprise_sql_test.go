@@ -3,8 +3,8 @@ package unit_test
 import (
 	"testing"
 
-	"github.com/sonadb/sona-db/internal/engine"
-	"github.com/sonadb/sona-db/pkg/config"
+	"github.com/quickdb/quick-db/internal/engine"
+	"github.com/quickdb/quick-db/pkg/config"
 )
 
 func openEnterpriseSQLTestEngine(t *testing.T) *engine.Engine {

@@ -3,8 +3,8 @@ package unit_test
 import (
 	"testing"
 
-	"github.com/sonadb/sona-db/internal/cloud"
-	sonaerr "github.com/sonadb/sona-db/pkg/errors"
+	"github.com/quickdb/quick-db/internal/cloud"
+	qdberr "github.com/quickdb/quick-db/pkg/errors"
 )
 
 func TestCloudOrganizationsQuotasBillingAndPersistence(t *testing.T) {
@@ -23,7 +23,7 @@ func TestCloudOrganizationsQuotasBillingAndPersistence(t *testing.T) {
 	}
 
 	// Cross-tenant access must be denied.
-	if _, err := mgr.GetOrganization("acme", "bob", false); !sonaerr.Is(err, sonaerr.ErrForbidden) {
+	if _, err := mgr.GetOrganization("acme", "bob", false); !qdberr.Is(err, qdberr.ErrForbidden) {
 		t.Fatalf("expected ErrForbidden for non-member bob, got %v", err)
 	}
 
@@ -40,12 +40,12 @@ func TestCloudOrganizationsQuotasBillingAndPersistence(t *testing.T) {
 			t.Fatalf("register %s: %v", phys, err)
 		}
 	}
-	if err := mgr.CanCreateDatabase("acme", "alice", false); !sonaerr.Is(err, sonaerr.ErrQuotaExceeded) {
+	if err := mgr.CanCreateDatabase("acme", "alice", false); !qdberr.Is(err, qdberr.ErrQuotaExceeded) {
 		t.Fatalf("expected ErrQuotaExceeded on 3rd free database, got %v", err)
 	}
 
 	// Storage quota enforcement check.
-	if err := mgr.CheckStorageQuota("org_acme_db1", 60*1024*1024); !sonaerr.Is(err, sonaerr.ErrQuotaExceeded) {
+	if err := mgr.CheckStorageQuota("org_acme_db1", 60*1024*1024); !qdberr.Is(err, qdberr.ErrQuotaExceeded) {
 		t.Fatalf("expected ErrQuotaExceeded when storage exceeds 50MiB, got %v", err)
 	}
 

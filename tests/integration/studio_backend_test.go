@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sonadb/sona-db/pkg/protocol"
+	"github.com/quickdb/quick-db/pkg/protocol"
 )
 
 func TestServerBackupRestoreStorageMonitoringAndQueryHistory(t *testing.T) {
 	dataDir := t.TempDir()
-	const baseURL = "http://sona.local"
+	const baseURL = "http://quickdb.local"
 
 	eng, srv := openServerInstance(t, dataDir)
 	t.Cleanup(func() {

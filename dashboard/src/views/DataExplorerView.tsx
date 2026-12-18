@@ -12,7 +12,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { SonaStudioClient } from "../api";
+import type { QuickStudioClient } from "../api";
 import { useToast } from "../components/ui/ToastProvider";
 import type { RecordItem, StudioPage, TableInfo, TableSchema } from "../types";
 import { formatTimestamp, stringifyCell } from "../utils/format";
@@ -30,7 +30,7 @@ import {
 } from "../components/ui/Primitives";
 
 interface DataExplorerViewProps {
-  client: SonaStudioClient;
+  client: QuickStudioClient;
   selectedDatabase: string;
   selectedTable: string;
   onSelectTable: (table: string) => void;

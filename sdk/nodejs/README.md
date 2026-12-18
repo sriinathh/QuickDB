@@ -1,20 +1,20 @@
-# SONA DB Official Node.js / TypeScript SDK
+# QuickDB Official Node.js / TypeScript SDK
 
 ## Installation
 
 ```bash
-npm install sona-db
+npm install quickdb
 ```
 
 ## Quick Start
 
 ```ts
-import { SonaClient } from "sona-db";
+import { QuickClient } from "quickdb";
 
-const client = new SonaClient({
+const client = new QuickClient({
   baseUrl: "http://127.0.0.1:7070",
   database: "app",
-  apiKey: "sona_live_...",
+  apiKey: "quickdb_live_...",
   timeoutMs: 10_000,
 });
 
